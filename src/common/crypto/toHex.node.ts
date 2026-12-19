@@ -5,6 +5,6 @@ describe('toHex', () => {
   it('size', async () => {
     expect(
       await calcMinifiedSize([new URL('./toHex.ts', import.meta.url)]),
-    ).toBeLessThanOrEqual(387)
+    ).toBeLessThanOrEqual(425)
   })
 })

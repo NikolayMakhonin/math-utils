@@ -8,16 +8,22 @@ let DECODER: TextDecoder | null = null
  * in the order of the bytes in memory.
  */
 export function toHex(data: ArrayBufferView): string {
-  // The table and the decoder are created at the first call, not at module level,
-  // because package.json declares "sideEffects": false
-  HEX_PAIRS ??= createHexPairs()
-  DECODER ??= new TextDecoder()
-  const hexPairs = HEX_PAIRS
   // A Uint8Array is read as it is. Creating a view of it made a call on 32 bytes 9 to 18% slower
   const bytes =
     data instanceof Uint8Array
       ? data
       : new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+  // On 16 to 1024 bytes, the code below took 1.2 to 5 times as long as the method of the platform
+  // in Chromium 143, Firefox 144, and WebKit 26
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- The types give toHex to every Uint8Array, but browsers older than Chrome 140, Firefox 133, and Safari 18.2, and Node.js older than 25 lack it
+  if (bytes.toHex != null) {
+    return bytes.toHex()
+  }
+  // The table and the decoder are created at the first call, not at module level,
+  // because package.json declares "sideEffects": false
+  HEX_PAIRS ??= createHexPairs()
+  DECODER ??= new TextDecoder()
+  const hexPairs = HEX_PAIRS
   const len = bytes.length
   const pairs = new Uint16Array(len)
   // One copy moves the codes of both digits of a byte, as one 16-bit value of the table.

@@ -4,6 +4,10 @@ import { toHex } from './toHex'
 describe('toHex', () => {
   function test(bytes: number[], expected: string) {
     expect(toHex(new Uint8Array(bytes))).toBe(expected)
+    // The bytes as a platform without Uint8Array.toHex gives them
+    expect(
+      toHex(Object.assign(new Uint8Array(bytes), { toHex: undefined })),
+    ).toBe(expected)
   }
 
   it('base', () => {
@@ -17,6 +21,12 @@ describe('toHex', () => {
       expect(hex).toMatch(/^[\da-f]{2}$/u)
       expect(Number.parseInt(hex, 16)).toBe(byte)
     }
+  })
+
+  it('gives the text of the toHex that the platform gives a Uint8Array', () => {
+    const bytes = new Uint8Array([1])
+    bytes.toHex = () => 'platform'
+    expect(toHex(bytes)).toBe('platform')
   })
 
   it('reads the bytes of a view of any type from its byteOffset to its byteLength', () => {
