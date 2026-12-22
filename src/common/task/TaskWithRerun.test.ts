@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { LogLevel } from 'src/common/debug'
-import { createTaskRerun } from './TaskWithRerun'
+import { createTaskRerun, TaskWithRerun } from './TaskWithRerun'
 import { checkRunAtEveryMoment } from './-test/checkRunAtEveryMoment'
+import { checkSkipDelayInner } from './-test/checkSkipDelayInner'
 import { checkAbortDuringRun } from './-test/checkAbortDuringRun'
 
 describe('TaskWithRerun', () => {
@@ -39,6 +40,12 @@ describe('TaskWithRerun', () => {
     rerun.skipRerun()
     await run
     expect(executions).toBe(1)
+  })
+
+  it('skipDelay() and a run() with immediate remove the wait of the task that it wraps, during that wait and during the execution before it', async () => {
+    await checkSkipDelayInner(
+      (repeated, clock) => new TaskWithRerun(repeated, { clock }),
+    )
   })
 
   it('abort() cancels the execution that a run() before it waits for, and a run() after it gets an execution', async () => {

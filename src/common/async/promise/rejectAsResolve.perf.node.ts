@@ -52,8 +52,8 @@ describe('rejectAsResolve perf', () => {
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
     // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [80631 +/- 374, 75512 +/- 891]
+    // [88846 +/- 5161, 84698 +/- 5420]
     // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [85824 +/- 0, 59352 +/- 0]
+    // [76224 +/- 0, 49752 +/- 0]
   })
 })

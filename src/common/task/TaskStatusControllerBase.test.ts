@@ -69,6 +69,26 @@ describe('TaskStatusControllerBase', () => {
     expect(reports).toEqual([false, true, false])
   })
 
+  it('an abort() that a listener calls during the report of the start of a run rejects that run without an execution', async () => {
+    const controller = new TaskStatusControllerBase<void>({}, null)
+    const reason = new Error('the abort reason')
+    let isAborted = false
+    controller.subscribe(status => {
+      if (status.isRunning && !isAborted) {
+        isAborted = true
+        controller.abort(reason)
+      }
+    })
+    const executions: boolean[] = []
+    function func(isFirst: boolean) {
+      executions.push(isFirst)
+    }
+    await expect(controller.run(func)).rejects.toBe(reason)
+    await controller.run(func)
+    // The second run makes the first execution, so its func gets true
+    expect(executions).toEqual([true])
+  })
+
   it('a run executes func again for a pending run exclusively while the abort signal of the options is not aborted', async () => {
     const abortController = new AbortControllerFast()
     const controller = new TaskStatusControllerBase<void>(

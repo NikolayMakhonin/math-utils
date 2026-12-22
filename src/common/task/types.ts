@@ -112,8 +112,7 @@ export interface ITaskStatus<
 
 export type TaskRunOptionsBase = {
   /**
-   * Ends one wait of the task at once: the wait in progress, or, when none is in progress,
-   * the first wait that begins after the call before an execution, such as a throttle or a delay before a repetition,
+   * true - this run() also removes the wait before the next execution, as skipDelay() does,
    * and never starts an execution out of its turn
    */
   readonly immediate?: null | boolean
@@ -154,6 +153,11 @@ export interface ITaskBaseWithArgs<
 
 /** Task that inserts delays between executions */
 export interface ITaskDelay {
+  /**
+   * Removes the wait before the next planned execution.
+   * That execution starts at once, or right after the execution in progress.
+   * Does nothing when no execution is planned
+   */
   skipDelay(): void
 }
 
@@ -214,8 +218,11 @@ export type TaskRepeatStrategyBefore<
  * - null - no decision, after which the repetition ends
  *
  * @param status - status of the executions of the current run, as the strategy gets it
- * @param delayAbortSignal - aborts when the wait ends early, by skipDelay(), by run() with immediate, by skipRepeat(), or by an abort of the task;
- * a throw or a rejection of the function with its abort reason is no error, and ends its wait as the early end of a numeric delay does
+ * @param delayAbortSignal - aborts when the wait ends early: by skipDelay(), by run() with immediate, by skipRepeat(), by an abort of the task,
+ * or by an execution of the task that another caller starts beside the repetition.
+ * The function is called again after such an execution, unless its result has ended the repetition.
+ * The signal can be aborted from the start, because skipDelay() or such an execution can come before the wait.
+ * A throw or a rejection of the function with the abort reason of this signal is no error, and ends its wait as the early end of a numeric delay does
  */
 export type TaskRepeatStrategyDelay<
   Result = any,

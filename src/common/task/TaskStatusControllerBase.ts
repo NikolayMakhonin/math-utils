@@ -32,8 +32,10 @@ export interface ITaskStatusControllerBase<
    * so that a run requested between the end of func and the report of the end gets an execution.
    * An abort() aborts the signal of the execution in progress and replaces abortSignal by a fresh signal,
    * which the next execution of the run gets as status.abortSignal.
+   * An abort() that a listener makes during the report of the start of a run comes before func is called,
+   * so the first execution of that run fails with the abort reason, and func is not called for it.
    * hasPendingRun must stop reporting the calls of run() whose executions an abort() cancels.
-   * The argument of func is true exclusively for the first execution of this controller
+   * The argument of func is true exclusively for the first call of func by this controller
    */
   run(
     func: (isFirst: boolean) => PromiseLikeOrValue<Result>,
@@ -77,6 +79,12 @@ export class TaskStatusControllerBase<
   #runPromise: Promise<Result> = null!
   /** Whether the status reports to its listeners at this moment */
   #isReporting: boolean = false
+  /**
+   * Whether the next execution is the first one of this controller.
+   * The field timeFirstStart of the status cannot tell it,
+   * because a run aborted during the report of its start executes nothing
+   */
+  #isFirstExecution: boolean = true
 
   constructor(
     initialStatus: Omit<
@@ -258,16 +266,12 @@ export class TaskStatusControllerBase<
     if (this.#status.isRunning) {
       return this.#runPromise
     }
-    const isFirst = this.#status.timeFirstStart == null
     const run = new ManualPromise<Result>()
     run.promise.catch(EMPTY_FUNC)
     // Set before func starts, so that every call during the run, also a call that func makes, gets this run
     this.#runPromise = run.promise
     this.onStart()
-    void this.execute(func, isFirst, hasPendingRun).then(
-      run.resolve,
-      run.reject,
-    )
+    void this.execute(func, hasPendingRun).then(run.resolve, run.reject)
     return run.promise
   }
 
@@ -278,22 +282,23 @@ export class TaskStatusControllerBase<
    */
   private async execute(
     func: (isFirst: boolean) => PromiseLikeOrValue<Result>,
-    isFirst: boolean,
     hasPendingRun: undefined | null | (() => boolean),
   ): Promise<Result> {
-    let isFirstExecution = isFirst
     let result: Result = null!
     let hasError: boolean
     let error: unknown
     while (true) {
       hasError = false
       try {
-        result = await func(isFirstExecution)
+        // A listener of the status can abort the run during the report of its start, before func is called
+        this.#status.abortSignal.throwIfAborted()
+        const isFirst = this.#isFirstExecution
+        this.#isFirstExecution = false
+        result = await func(isFirst)
       } catch (err) {
         hasError = true
         error = err
       }
-      isFirstExecution = false
       // Every abort() replaces the signal of the controller by a fresh one,
       // so that signal is aborted here exclusively by the signal of the options, which ends the run.
       // An abort() cancels the planned executions through hasPendingRun instead,

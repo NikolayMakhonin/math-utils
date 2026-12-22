@@ -156,11 +156,14 @@ export function dateSyncStart(options: DateSyncStartOptions): Unsubscribe {
   // Only a measurement tells it from a sleep
   const clockDateRealCheckTimer = setInterval(() => {
     const dateMinimum = clockDateReal.dateMinimum
+    // A measurement in progress already corrects clockDateReal.
+    // A call of syncDateNow() during it would start another measurement right after it.
     // After a failed measurement, the task repeats it after its own growing delay.
     // A measurement started here would cut that delay short.
     // The status of rerun counts every measurement. The status of repeated counts its whole loop as one run.
     // The + 1 allows for clockDateReal.value() and dateMinimum each rounded down to whole milliseconds
     if (
+      !dateSyncTask.rerun.status.isRunning &&
       !dateSyncTask.rerun.status.lastFailedRuns &&
       lastRangeWidth != null &&
       dateMinimum != null &&

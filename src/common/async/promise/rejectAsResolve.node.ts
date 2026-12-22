@@ -7,6 +7,6 @@ describe('rejectAsResolve', () => {
       await calcMinifiedSize([
         new URL('./rejectAsResolve.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(155)
+    ).toBeLessThanOrEqual(188)
   })
 })

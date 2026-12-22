@@ -20,6 +20,8 @@ describe('toHex', () => {
       const hex = toHex(new Uint8Array([byte]))
       expect(hex).toMatch(/^[\da-f]{2}$/u)
       expect(Number.parseInt(hex, 16)).toBe(byte)
+      // Where the platform has Uint8Array.toHex, hex comes from it, so this checks that toHex gives the same without it
+      test([byte], hex)
     }
   })
 

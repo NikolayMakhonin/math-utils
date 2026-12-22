@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { delay } from 'src/common/async/wait/delay'
 import { dateSyncStart, type DateSyncStored } from './dateSyncStart'
 import { DATE_JUMP_MINIMUM, ClockDateReal } from './clock-date'
 
@@ -207,6 +208,49 @@ describe('dateSyncStart', () => {
     expect(fetchCount).toBe(6)
     await wait(1000)
     expect(fetchCount).toBe(7)
+    sync.stop()
+  })
+
+  it('a jump of Date.now() starts one measurement, also when the request takes longer than a second', async () => {
+    const sync = start()
+    await wait(0)
+    expect(fetchCount).toBe(1)
+
+    // From here on, each request lasts 1.2 seconds by a timer, so other timers run during it.
+    // A request with requestTime moves the clocks and ends at once, so no timer could run during it
+    const fetchAtOnce = globalThis.fetch
+    vi.stubGlobal('fetch', async () => {
+      try {
+        return await fetchAtOnce('')
+      } finally {
+        await delay(1200)
+      }
+    })
+
+    async function sleepAndMeasure() {
+      date += 10 * 60 * 1000
+      // The first check after the sleep starts a measurement
+      await wait(1000)
+      // The second check comes during this measurement
+      await wait(1000)
+      // The measurement ends
+      await wait(200)
+    }
+
+    await sleepAndMeasure()
+    expect(sync.measureErrorList).toEqual([null, null])
+    // No other measurement follows the successful one
+    await wait(800)
+    expect(fetchCount).toBe(2)
+
+    // A failed measurement repeats a second after its end
+    isOffline = true
+    await sleepAndMeasure()
+    expect(sync.measureErrorList.length).toBe(3)
+    await wait(999)
+    expect(fetchCount).toBe(3)
+    await wait(1)
+    expect(fetchCount).toBe(4)
     sync.stop()
   })
 

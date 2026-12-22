@@ -62,6 +62,7 @@ export class TaskWrapper<
   readonly #supportsRepeat: boolean
   readonly #supportsRerun: boolean
   #runOptions: null | RunOptions = null
+  #hasExecuted: boolean = false
   readonly #runInternal: () => Promise<Result>
   readonly #hasPendingRun: () => boolean
   readonly #waitIdleTask: () => Promise<void>
@@ -119,7 +120,15 @@ export class TaskWrapper<
     return this._task.status
   }
 
+  /** Whether the run in progress has executed the wrapped task, so that an execution that it plans now is a rerun */
+  protected get hasExecuted(): boolean {
+    return this.#hasExecuted
+  }
+
   abort(reason?: any): void {
+    // The calls of run() before the abort get no execution any more,
+    // so their options must not reach an execution of a later call
+    this.#runOptions = null
     this._task.abort(reason)
     this.#statusController.abort(reason)
   }
@@ -137,6 +146,7 @@ export class TaskWrapper<
   }
 
   protected runInternal(): Promise<Result> {
+    this.#hasExecuted = true
     // The options of a call reach the wrapped task with its next execution only,
     // so that an option of a call, such as immediate, never repeats on the later executions
     const options = this.#runOptions
@@ -154,6 +164,12 @@ export class TaskWrapper<
   }
 
   run(options?: null | RunOptions): Promise<Result> {
+    if (!this.status.isRunning) {
+      // This call starts a new run, which has executed nothing yet.
+      // An earlier run can end without an execution, and the options of its call must not reach this run
+      this.#hasExecuted = false
+      this.#runOptions = null
+    }
     // A call without options keeps the options of an earlier call until the next execution passes them on
     if (options != null) {
       this.#runOptions = options
@@ -162,6 +178,11 @@ export class TaskWrapper<
       const rejected = Promise.reject(this.abortSignal.reason)
       rejected.catch(EMPTY_FUNC)
       return rejected
+    }
+    if (options?.immediate) {
+      // This must come before the start of a new run, because its first execution can start at once.
+      // A skipDelay() during that execution would remove the wait after it
+      this.skipDelay()
     }
     return this.#statusController.run(this.#runInternal, this.#hasPendingRun)
   }
@@ -190,6 +211,12 @@ export class TaskWrapper<
   }
 
   skipRerun(): void {
+    if (this.#hasExecuted) {
+      // The calls of run() since the last execution wait for a rerun, which they no longer get,
+      // so their options must not reach a later execution.
+      // The first execution of a run is no rerun, so it keeps the options of its call
+      this.#runOptions = null
+    }
     if (!this.#supportsRerun) {
       return
     }

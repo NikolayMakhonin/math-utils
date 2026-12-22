@@ -53,9 +53,10 @@ describe('toHex perf', () => {
       ],
     })
     console.log(
-      '[test][toHex] measured every path' +
+      '[test][toHex] measured the one path that this platform takes' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
+    // Node v22.22.2 has no Uint8Array.toHex, so these numbers are of the code for the platforms without it.
     // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
     // [85402 +/- 1997, 1487592 +/- 9472]
     // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:

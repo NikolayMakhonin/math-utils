@@ -14,11 +14,13 @@ import {
   type TaskRunOptionsBase,
   type TaskStatusBase,
 } from './types'
+import { logTaskError } from './logTaskError'
 import { createTaskRerun, type CreateTaskRerunResult } from './TaskWithRerun'
 import type { TaskOptionsBase } from './TaskBase'
 import { type ITaskWrapperSource, TaskWrapper } from './TaskWrapper'
 import { TaskStatusControllerBase } from './TaskStatusControllerBase'
 
+/** Options of one call of run(). A throttle option that the call leaves out has its value from the options of the task */
 export type TaskRunOptionsThrottled = TaskRunOptionsBase & ThrottleOptions
 
 export interface ITaskThrottled<
@@ -62,12 +64,16 @@ export class TaskThrottled<
   #timerAbortController: IAbortControllerFast | null = null
   #timeTimerTarget: number | null = null
   #timeNextCall: number | null = null
-  #timeLastCall: number | null = null
+  #timeLastStart: number | null = null
+  #timeLastEnd: number | null = null
   #throttleTimeCurrent: number | null = null
   #throttleTimeMaxCurrent: number | null = null
   #throttleFromEnd: boolean = false
-  /** Whether the run in progress has executed the wrapped task, so that an execution that it plans now is a rerun */
-  #hasExecuted: boolean = false
+  /**
+   * The last execution of the wrapped task that this task started, with whose outcome its run settles.
+   * The status of the wrapped task can hold the outcome of an execution that another caller started
+   */
+  #executionLast!: Promise<Result>
 
   constructor(
     task: ITaskWrapperSource<Args, Result, RunOptions, Status>,
@@ -77,7 +83,6 @@ export class TaskThrottled<
       statusController: new TaskStatusControllerBase({}, options),
     })
     this.#options = options ?? null
-    this.#throttleFromEnd = !!this.#options?.throttleFromEnd
   }
 
   private updateThrottleTime(
@@ -98,26 +103,24 @@ export class TaskThrottled<
       return
     }
     const time = this.clock.time.value()
+    const timeLastCall = this.#throttleFromEnd
+      ? this.#timeLastEnd
+      : this.#timeLastStart
     let newTimeNextCall =
-      this.#timeLastCall == null
-        ? time
-        : this.#timeLastCall + this.#throttleTimeCurrent
+      timeLastCall == null ? time : timeLastCall + this.#throttleTimeCurrent
     if (this.#throttleTimeMaxCurrent != null) {
-      const timeLastCall = this.#timeLastCall ?? time
       newTimeNextCall = Math.min(
         newTimeNextCall,
-        timeLastCall + this.#throttleTimeMaxCurrent,
+        (timeLastCall ?? time) + this.#throttleTimeMaxCurrent,
       )
     }
     this.#timeNextCall = newTimeNextCall
     if (
       this.#timeTimerTarget != null &&
-      this.#timerAbortController != null &&
-      this.#timeNextCall <= this.#timeTimerTarget
+      this.#timeNextCall < this.#timeTimerTarget
     ) {
-      this.#timerAbortController.abort()
-      this.#timerAbortController = null
-      this.#timeTimerTarget = null
+      // The timer ends too late, so process() goes on now and waits anew by #timeNextCall
+      this.abortDelay()
     }
   }
 
@@ -126,9 +129,8 @@ export class TaskThrottled<
     throttleTimeMax?: null | number,
     throttleFromEnd?: null | boolean,
   ): void {
-    if (throttleFromEnd != null) {
-      this.#throttleFromEnd = throttleFromEnd
-    }
+    this.#throttleFromEnd =
+      throttleFromEnd ?? this.#options?.throttleFromEnd ?? false
     this.updateThrottleTime(throttleTime, throttleTimeMax)
     this.updateTimeNextCall()
   }
@@ -143,7 +145,7 @@ export class TaskThrottled<
 
         const time = this.clock.time.value()
         // A null #throttleTimeCurrent means that no execution is pending.
-        // The method run() sets it, and abort(), skipRerun() and the start of an execution
+        // The method run() sets it, and abort(), skipRerun(), the start of an execution and a failed wait
         // set it to null
         this.#timeTimerTarget =
           this.#throttleTimeCurrent == null ? null : this.#timeNextCall
@@ -157,11 +159,24 @@ export class TaskThrottled<
           this.#timerAbortController.signal,
           abortSignal,
         )
-        await delay(
-          this.#timeTimerTarget - time,
-          timerAbortSignal,
-          this.clock,
-        ).catch(EMPTY_FUNC)
+        try {
+          await delay(
+            this.#timeTimerTarget - time,
+            timerAbortSignal,
+            this.clock,
+          ).catch(EMPTY_FUNC)
+        } catch (error) {
+          // The function delay() throws for a time that no timer can wait, such as NaN or Infinity.
+          // The calls of run() that wait for this execution get the error.
+          // With the throttle time still set, hasPendingRun() would stay true, and the run would start this wait again without end
+          this.#throttleTimeCurrent = null
+          logTaskError(
+            '[TaskThrottled] the wait for the throttle time failed',
+            error,
+            this.#options,
+          )
+          throw error
+        }
         this.abortDelay()
       }
 
@@ -171,18 +186,13 @@ export class TaskThrottled<
 
       this.#timeTimerTarget = null
       this.#throttleTimeCurrent = null
-      this.#timeNextCall = null
 
-      if (!this.#throttleFromEnd) {
-        this.#timeLastCall = this.clock.time.value()
-      }
-      this.#hasExecuted = true
+      this.#timeLastStart = this.clock.time.value()
       try {
-        await super.runInternal()
+        this.#executionLast = super.runInternal()
+        await this.#executionLast
       } finally {
-        if (this.#throttleFromEnd) {
-          this.#timeLastCall = this.clock.time.value()
-        }
+        this.#timeLastEnd = this.clock.time.value()
         this.updateTimeNextCall()
       }
     }
@@ -196,46 +206,49 @@ export class TaskThrottled<
   }
 
   skipDelay(): void {
-    this.#timeNextCall = 0
-    this.abortDelay()
+    if (this.#throttleTimeCurrent != null) {
+      // The planned execution gets a throttle time of 0, so it starts at once, or right after the execution in progress.
+      // A call of run() right after this one keeps the 0, because it can only make the throttle time smaller
+      this.#throttleTimeCurrent = 0
+      this.updateTimeNextCall()
+    }
+    super.skipDelay()
   }
 
   abort(reason?: any): void {
+    // The abort cancels the execution that the calls of run() before it wait for.
+    // A wait for the throttle time in progress ends by the abort signal of the run
     this.#throttleTimeCurrent = null
-    this.#throttleTimeMaxCurrent = null
-    this.skipDelay()
     super.abort(reason)
   }
 
   skipRerun(): void {
-    if (this.#hasExecuted) {
+    if (this.hasExecuted) {
       // An execution that the run plans after one of its executions is a rerun,
       // while the first execution of a run that waits for its throttle time is not
       this.#throttleTimeCurrent = null
-      this.#throttleTimeMaxCurrent = null
       this.abortDelay()
     }
     super.skipRerun()
   }
 
   run(options?: null | RunOptions): Promise<Result> {
-    if (!this.status.isRunning) {
-      // This call starts a new run, which has executed nothing yet
-      this.#hasExecuted = false
-    }
-    const { immediate, throttleTime, throttleTimeMax, throttleFromEnd } =
-      options ?? {}
-    this.update(immediate ? 0 : throttleTime, throttleTimeMax, throttleFromEnd)
+    const { throttleTime, throttleTimeMax, throttleFromEnd } = options ?? {}
+    this.update(throttleTime, throttleTimeMax, throttleFromEnd)
     return super.run(options)
   }
 
   protected async runInternal(): Promise<Result> {
     await this.process()
-    return this.statusInner.lastResult!
+    // The last execution of the run can have failed in an earlier call of process().
+    // This call then executed nothing, because skipRerun() cancelled the execution that it waited for,
+    // and the run still ends with the error of the failed one
+    return this.#executionLast
   }
 
   protected hasPendingRun(): boolean {
-    // The method run() sets the throttle time of its call, and abort(), skipRerun() and the start of an execution clear it
+    // The method run() sets the throttle time of its call,
+    // and abort(), skipRerun(), the start of an execution and a failed wait clear it
     return this.#throttleTimeCurrent != null
   }
 }

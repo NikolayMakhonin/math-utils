@@ -70,8 +70,8 @@ describe('promiseToAbortable perf', () => {
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
     // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [11844 +/- 738, 71911 +/- 6041, 165397 +/- 19464, 252412 +/- 14234]
+    // [13221 +/- 297, 77567 +/- 2887, 179877 +/- 11557, 280024 +/- 11037]
     // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [20152 +/- 0, 90552 +/- 0, 128960 +/- 0, 123360 +/- 0]
+    // [20152 +/- 0, 90552 +/- 0, 119360 +/- 0, 113760 +/- 0]
   })
 })

@@ -113,8 +113,6 @@ async function test(options: TestOptions): Promise<void> {
   const { rnd, context, args } = options
   const { clock, task, timeStamps, log } = context
 
-  let throttleFromEndState = args.throttleFromEnd
-
   for (let i = 0; i < 100; i++) {
     const runThrottleTime = randomItem(rnd, args.runThrottleTimeValues)
     const runThrottleTimeMax = randomItem(rnd, args.runThrottleTimeMaxValues)
@@ -131,21 +129,19 @@ async function test(options: TestOptions): Promise<void> {
         ? throttleTimeEffectiveRaw
         : Math.min(throttleTimeEffectiveRaw, throttleTimeMaxEffective)
 
+    const throttleFromEndEffective = runThrottleFromEnd ?? args.throttleFromEnd
+
     let expectedStart: number
     if (i === 0) {
       expectedStart = 0
     } else {
       const prevTimeStamp = timeStamps[i - 1]
-      const lastCallTime = throttleFromEndState
+      const lastCallTime = throttleFromEndEffective
         ? prevTimeStamp.end
         : prevTimeStamp.start
-      expectedStart = throttleFromEndState
+      expectedStart = throttleFromEndEffective
         ? lastCallTime + throttleTimeEffective
         : Math.max(lastCallTime + throttleTimeEffective, prevTimeStamp.end)
-    }
-
-    if (runThrottleFromEnd != null) {
-      throttleFromEndState = runThrottleFromEnd
     }
 
     if (log) {
