@@ -186,7 +186,8 @@ export function createTestE2eVariants<Args extends Obj = never>(
   const testE2e = createTestE2e(func)
   return createTestVariants<TestE2eArgs & Args>(
     async (args, { abortSignal }) => {
-      // The run aborts this signal when a variant fails, which stops the variants beside it
+      // When the error of a variant ends the run, the run aborts this signal,
+      // which stops the variants beside it
       return await testE2e(args, abortSignal)
     },
   )

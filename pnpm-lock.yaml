@@ -18,8 +18,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       '@flemist/test-variants':
-        specifier: ^5.0.18
-        version: 5.0.18
+        specifier: file:./tmp/modules/test-variants
+        version: file:tmp/modules/test-variants
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -455,6 +455,10 @@ packages:
 
   '@flemist/test-variants@5.0.18':
     resolution: {integrity: sha512-a29P/UMDiB1E54bQ75Jplp0RHJghpszC3UsKaKH9aole7u3EweV/SAJjzj68Pk8B0fCiXsMTEEsaLqZkRNKyAw==}
+    engines: {node: '>=20'}
+
+  '@flemist/test-variants@file:tmp/modules/test-variants':
+    resolution: {directory: tmp/modules/test-variants, type: directory}
     engines: {node: '>=20'}
 
   '@flemist/time-controller@1.0.4':
@@ -2814,6 +2818,14 @@ snapshots:
       tslib: 2.8.1
 
   '@flemist/test-variants@5.0.18':
+    dependencies:
+      '@flemist/abort-controller-fast': 1.0.0
+      '@flemist/simple-utils': 2.2.2
+      '@flemist/time-controller': 1.0.4
+      '@flemist/time-limits': 2.0.4
+      tslib: 2.8.1
+
+  '@flemist/test-variants@file:tmp/modules/test-variants':
     dependencies:
       '@flemist/abort-controller-fast': 1.0.0
       '@flemist/simple-utils': 2.2.2

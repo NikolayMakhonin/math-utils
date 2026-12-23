@@ -126,7 +126,7 @@
   "dependencies": {
     "@flemist/abort-controller-fast": "^1.0.0",
     "@flemist/pairing-heap": "^1.0.0",
-    "@flemist/test-variants": "^5.0.18",
+    "@flemist/test-variants": "file:./tmp/modules/test-variants",
     "fflate": "^0.8.3",
     "picomatch": "^4.0.4"
   },
