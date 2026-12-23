@@ -50,6 +50,11 @@ const FILES = [
   'src/common/async/runWithFinally.*',
   'src/common/async/abort/useAbortController.*',
   'src/common/async/abort/withAbortSignal.*',
+  'src/common/object/getNormalizedObject.*',
+  'src/common/object/deepCloneJsonLike.*',
+  'src/node/process/exec.*',
+  'src/node/process/nodeBeep.*',
+  'src/common/async/wait/waitMicrotasks.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

@@ -2,7 +2,7 @@ import {
   AbortControllerFast,
   type IAbortSignalFast,
 } from '@flemist/abort-controller-fast'
-import { isPromiseLike } from 'src/common/async/promise/isPromiseLike'
+import { runWithFinally } from 'src/common/async/runWithFinally'
 import type { EnumOf } from 'src/common/types/common'
 
 // TODO: write doc comments
@@ -95,25 +95,10 @@ export function withConsoleReplace(
       abortController.signal.throwIfAborted()
     }
 
-    try {
-      const result = callback(abortController.signal)
-      if (isPromiseLike(result)) {
-        return result.then(
-          o => {
-            _restore()
-            return o
-          },
-          err => {
-            _restore()
-            throw err
-          },
-        ) as any
-      }
-      _restore()
-      return result
-    } catch (err) {
-      _restore()
-      throw err
-    }
+    return runWithFinally(
+      null,
+      () => callback(abortController.signal),
+      _restore,
+    ) as T
   }
 }

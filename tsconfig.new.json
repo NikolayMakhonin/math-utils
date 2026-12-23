@@ -66,6 +66,11 @@
     "./src/node/fs/glob/globToRelative.*",
     "./src/common/async/runWithFinally.*",
     "./src/common/async/abort/useAbortController.*",
-    "./src/common/async/abort/withAbortSignal.*"
+    "./src/common/async/abort/withAbortSignal.*",
+    "./src/common/object/getNormalizedObject.*",
+    "./src/common/object/deepCloneJsonLike.*",
+    "./src/node/process/exec.*",
+    "./src/node/process/nodeBeep.*",
+    "./src/common/async/wait/waitMicrotasks.*"
   ]
 }

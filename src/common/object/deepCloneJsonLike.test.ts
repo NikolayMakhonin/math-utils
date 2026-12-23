@@ -8,21 +8,19 @@ describe('deepCloneJsonLike', () => {
     checkNoSharedObjects(value, clone)
   }
 
-  function checkNoSharedObjects(value: any, clone: any) {
+  function checkNoSharedObjects(value: unknown, clone: unknown) {
     if (value == null || typeof value !== 'object') {
       return
     }
     expect(clone).not.toBe(value)
-    for (const key in value) {
-      if (Object.prototype.hasOwnProperty.call(value, key)) {
-        checkNoSharedObjects(value[key], clone[key])
-      }
+    for (const [key, item] of Object.entries(value)) {
+      checkNoSharedObjects(item, (clone as Record<string, unknown>)[key])
     }
   }
 
   it('base', () => {
-    expect(deepCloneJsonLike(null)).toBe(null)
-    expect(deepCloneJsonLike(undefined)).toBe(null)
+    expect(deepCloneJsonLike(null)).toBeNull()
+    expect(deepCloneJsonLike<unknown>(undefined)).toBeNull()
     test(0, '0')
     test('', '""')
     test('a', '"a"')
@@ -35,6 +33,32 @@ describe('deepCloneJsonLike', () => {
     test({}, '{}')
     test({ a: 1, b: null, c: undefined }, '{"a":1,"b":null,"c":null}')
     test({ b: { c: [{ d: 1 }] }, a: [] }, '{"b":{"c":[{"d":1}]},"a":[]}')
+  })
+
+  it('gives null for an undefined item and for a hole of an array', () => {
+    const source: unknown[] = [undefined]
+    source[2] = 1
+    // The JSON text that test compares shows null for undefined and for a hole too
+    expect(deepCloneJsonLike(source)).toStrictEqual([null, null, 1])
+  })
+
+  it('leaves the source unchanged', () => {
+    const source = { a: [undefined, { b: undefined }], c: undefined }
+    deepCloneJsonLike(source)
+    expect(source).toStrictEqual({
+      a: [undefined, { b: undefined }],
+      c: undefined,
+    })
+  })
+
+  it('copies no property that an object inherits from Object.prototype', () => {
+    const objectPrototype = Object.prototype as { inherited?: unknown }
+    objectPrototype.inherited = 1
+    try {
+      test({ a: 1 }, '{"a":1}')
+    } finally {
+      delete objectPrototype.inherited
+    }
   })
 
   it('errors', () => {
@@ -56,17 +80,18 @@ describe('deepCloneJsonLike', () => {
   })
 
   it('special keys', () => {
-    const source = JSON.parse('{"constructor": {"a": 1}}')
-    test(source, '{"constructor":{"a":1}}')
+    test(JSON.parse('{"constructor": {"a": 1}}'), '{"constructor":{"a":1}}')
 
-    const sourceProto = JSON.parse('{"__proto__": {"isAdmin": true}}')
-    const clone = deepCloneJsonLike(sourceProto)
+    const source = JSON.parse('{"__proto__": {"isAdmin": true}}') as Record<
+      string,
+      unknown
+    >
+    const clone = deepCloneJsonLike(source)
     expect(Object.getPrototypeOf(clone)).toBe(Object.prototype)
-    expect(clone.isAdmin).toBe(undefined)
+    expect(clone.isAdmin).toBeUndefined()
     expect(JSON.stringify(clone)).toBe('{"__proto__":{"isAdmin":true}}')
-    checkNoSharedObjects(sourceProto, clone)
+    checkNoSharedObjects(source, clone)
 
-    const sourceNullPrototype = Object.assign(Object.create(null), { a: 1 })
-    test(sourceNullPrototype, '{"a":1}')
+    test(Object.assign(Object.create(null), { a: 1 }), '{"a":1}')
   })
 })

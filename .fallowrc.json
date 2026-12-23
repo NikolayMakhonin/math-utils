@@ -1,7 +1,5 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  // Programs of macOS and Linux that nodeBeep runs, which no package provides
-  "ignoreBinaries": ["afplay", "beep"],
   "rules": {
     // The same two measures are checked by ESLint `complexity` (limit 10) and Sonar `cognitive-complexity`
     // (limit 15) of eslint.config.new.mjs, in the IDE and at commit; `fallow health --max-crap 1 --complexity`

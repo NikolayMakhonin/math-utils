@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { spawn, type ChildProcess } from 'child_process'
+import { EventEmitter } from 'events'
+import { PassThrough } from 'stream'
+import { describe, it, expect, vi } from 'vitest'
+import { calcMinifiedSize } from 'src/node/test/size/calcMinifiedSize'
 import { exec } from './exec'
+
+// With spy, the functions of the module work as before, and a test can replace a call of one of them
+vi.mock('child_process', { spy: true })
 
 describe('exec', () => {
   it(
@@ -14,10 +21,105 @@ describe('exec', () => {
     },
   )
 
+  it('finishes also when the command reads its stdin to the end', async () => {
+    const output = await exec(
+      `node -e "process.stdin.resume().on('end', () => process.stdout.write('end of stdin'))"`,
+    )
+    expect(output).toBe('end of stdin')
+  })
+
+  it('runs the command in the shell also when the option shell is undefined', async () => {
+    const output = await exec(`node -e "process.stdout.write('text')"`, {
+      shell: undefined,
+    })
+    expect(output).toBe('text')
+  })
+
+  it('starts the program without a shell when the option shell is false', async () => {
+    await expect(
+      exec('not-existing-program', { shell: false }),
+    ).rejects.toThrow('spawn not-existing-program ENOENT')
+  })
+
+  it('resolves with an empty text when the option stdio ignores the output', async () => {
+    const output = await exec(`node -e "process.stdout.write('text')"`, {
+      stdio: 'ignore',
+    })
+    expect(output).toBe('')
+  })
+
   it('rejects with the command, the exit code, the stdout, and the stderr of a failed command', async () => {
     const command = `node -e "process.stdout.write('stdout text'); process.stderr.write('stderr text'); process.exit(3)"`
     await expect(exec(command)).rejects.toThrow(
       `[exec] command (${command}) exited with code 3\nstdout:\nstdout text\n\nstderr:\nstderr text\n`,
     )
+  })
+
+  it('decodes a character whose bytes come in two chunks', async () => {
+    const command = `node -e "for (const stream of [process.stdout, process.stderr]) { stream.write(Buffer.from([0xd0])); setTimeout(() => stream.write(Buffer.from([0xb6])), 100) } process.exitCode = 1"`
+    await expect(exec(command)).rejects.toThrow('\nstdout:\nж\n\nstderr:\nж\n')
+  })
+
+  it('rejects after the timeout without waiting for the program that the shell has started', async () => {
+    const command = `node -e "setTimeout(() => process.stdout.write('end'), 3000)"`
+    await expect(exec(command, { timeout: 500 })).rejects.toThrow(
+      `[exec] command (${command}) exited with signal SIGTERM\nstdout:\n\n\nstderr:\n\n`,
+    )
+  })
+
+  it('rejects after the timeout also when the option stdio ignores the output', async () => {
+    await expect(
+      exec(`node -e "setTimeout(() => {}, 1000)"`, {
+        stdio: 'ignore',
+        timeout: 100,
+      }),
+    ).rejects.toThrow('exited with signal SIGTERM')
+  })
+
+  it('keeps the output that comes after the end of a child that crashed or ended by itself after the signal', async () => {
+    async function test(
+      killed: boolean,
+      exitCode: number | null,
+      signalCode: NodeJS.Signals | null,
+    ) {
+      const child = Object.assign(new EventEmitter() as ChildProcess, {
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+        killed,
+        signalCode,
+      })
+      vi.mocked(spawn).mockReturnValueOnce(child)
+      const promise = exec('node')
+      child.emit('exit', exitCode, signalCode)
+      child.stdout.end('last stdout')
+      child.stderr.end('last stderr')
+      // The data passes the streams asynchronously
+      await new Promise(resolve => {
+        setTimeout(resolve)
+      })
+      child.emit('close', exitCode, signalCode)
+      await expect(promise).rejects.toThrow(
+        '\nstdout:\nlast stdout\n\nstderr:\nlast stderr\n',
+      )
+    }
+
+    await test(false, null, 'SIGSEGV')
+    await test(true, 1, null)
+  })
+
+  it('rejects with the reason when the system has no free file descriptor for the command', async () => {
+    // Then spawn returns a process without streams, which emits the reason as its error
+    const child = new EventEmitter()
+    vi.mocked(spawn).mockReturnValueOnce(child as ChildProcess)
+    const promise = exec('node')
+    const error = new Error('spawn EMFILE')
+    child.emit('error', error)
+    await expect(promise).rejects.toBe(error)
+  })
+
+  it('size', async () => {
+    expect(
+      await calcMinifiedSize([new URL('./exec.ts', import.meta.url)]),
+    ).toBeLessThanOrEqual(556)
   })
 })

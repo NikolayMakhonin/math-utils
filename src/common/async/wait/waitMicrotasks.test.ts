@@ -1,29 +1,53 @@
-import { describe, it, assert, expect } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AbortControllerFast } from '@flemist/abort-controller-fast'
 import { waitMicrotasks } from './waitMicrotasks'
 import { AbortSignalMock } from 'src/common/test/AbortSignalMock'
 
 describe('waitMicrotasks', () => {
-  it('stress', async () => {
-    let resolvedActual = 0
-    function createMicrotasksTree(levels: number, countPerLevel: number) {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('resolves after the queued microtasks and those that they add', async () => {
+    let leavesCount = 0
+    function addMicrotasksTree(levels: number, countPerLevel: number) {
       if (levels === 0) {
-        resolvedActual++
-        return 1
+        leavesCount++
+        return
       }
       for (let i = 0; i < countPerLevel; i++) {
-        Promise.resolve().then(() =>
-          createMicrotasksTree(levels - 1, countPerLevel),
-        )
+        queueMicrotask(() => {
+          addMicrotasksTree(levels - 1, countPerLevel)
+        })
       }
-      return countPerLevel ** levels
     }
     for (let i = 0; i < 5; i++) {
-      resolvedActual = 0
-      const resolvedExpected = createMicrotasksTree(i, i)
+      leavesCount = 0
+      addMicrotasksTree(i, i)
       await waitMicrotasks()
-      assert.strictEqual(resolvedActual, resolvedExpected)
+      expect(leavesCount).toBe(i ** i)
     }
+  })
+
+  it('resolves waits that run at once in their order, each after the microtasks of the one before', async () => {
+    async function checkOrder() {
+      const order: number[] = []
+      await Promise.all(
+        [1, 2, 3].map(async o => {
+          await waitMicrotasks()
+          order.push(o)
+          await Promise.resolve()
+          await Promise.resolve()
+          order.push(o)
+        }),
+      )
+      expect(order).toEqual([1, 1, 2, 2, 3, 3])
+    }
+
+    await checkOrder()
+    // Browsers have no setImmediate, so there both checks run the same code
+    vi.stubGlobal('setImmediate', undefined)
+    await checkOrder()
   })
 
   it('unsubscribes from the abort signal after the wait', async () => {
@@ -39,5 +63,19 @@ describe('waitMicrotasks', () => {
     abortController.abort('reason')
     await expect(result).rejects.toBe('reason')
     await expect(waitMicrotasks(abortController.signal)).rejects.toBe('reason')
+  })
+
+  it('settles as a promise that settles before the wait ends, and resolves while the promise is pending', async () => {
+    const order: string[] = []
+    await Promise.all([
+      waitMicrotasks().then(() => order.push('wait')),
+      waitMicrotasks(Promise.resolve()).then(() => order.push('promise')),
+    ])
+    expect(order).toEqual(['promise', 'wait'])
+
+    const reason = new Error('reason')
+    await expect(waitMicrotasks(Promise.reject(reason))).rejects.toBe(reason)
+
+    await expect(waitMicrotasks(new Promise(() => {}))).resolves.toBeUndefined()
   })
 })
