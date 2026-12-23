@@ -4,7 +4,7 @@ import * as path from 'path'
 import { walkPaths } from './walkPaths'
 import { createMatchPath } from 'src/node/fs/glob/createMatchPath'
 
-const DIR_TMP = '-tmp/-test/walkPaths'
+const DIR_TMP = '-tmp/-test/walkPaths/' + process.pid
 
 beforeEach(async () => {
   await fs.promises.rm(DIR_TMP, { recursive: true, force: true })

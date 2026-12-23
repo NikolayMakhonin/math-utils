@@ -1,9 +1,6 @@
 import type {
-  NonThenable,
   PromiseLikeOrValue,
   PromiseOrValue,
-  Thenable,
-  ThenableOrValue,
 } from 'src/common/types/common'
 import { isPromiseLike } from './isPromiseLike'
 
@@ -11,10 +8,9 @@ import { isPromiseLike } from './isPromiseLike'
  * Like Promise.resolve for an object or a function with a then method, but calls its then at once, returns a promise
  * as it is, and returns any other value as it is, without a promise
  */
-export function promiseLikeToPromise<T>(value: Thenable<T>): Promise<T>
-export function promiseLikeToPromise<T extends NonThenable>(value: T): T
+export function promiseLikeToPromise<T>(value: PromiseLike<T>): Promise<T>
 export function promiseLikeToPromise<T>(
-  value: ThenableOrValue<T>,
+  value: PromiseLikeOrValue<T>,
 ): PromiseOrValue<T>
 // eslint-disable-next-line sonarjs/function-return-type -- A value that is not a thenable comes back as it is, by design
 export function promiseLikeToPromise<T>(

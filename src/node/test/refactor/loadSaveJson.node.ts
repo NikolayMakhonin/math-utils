@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as fs from 'fs'
 import { loadJson, saveJson } from './loadSaveJson'
 
-const DIR_TMP = '-tmp/-test/loadSaveJson'
+const DIR_TMP = '-tmp/-test/loadSaveJson/' + process.pid
 
 beforeEach(async () => {
   await fs.promises.rm(DIR_TMP, { recursive: true, force: true })

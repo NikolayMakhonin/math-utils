@@ -2,16 +2,19 @@ import { isPlainObject } from './isPlainObject'
 import { setOwnProperty } from './setOwnProperty'
 import { checkJsonLike } from './checkJsonLike'
 
-// TODO: Add options, disable sort by default
 /**
- * Like structuredClone for JSON data, but equal data gives copies with the same JSON text: the keys of plain objects
- * are sorted, and a property with a null or undefined value is left out, because it equals an absent one. An array
- * keeps its null and undefined items.
+ * Like structuredClone for JSON data, but a property with a null or undefined value is left out, because it equals
+ * an absent one. An array keeps its null and undefined items.
  * Throws for a value that JSON cannot hold exactly, such as an object of a class, a function, or NaN
  */
-export function getNormalizedObject<T>(value: T): T {
+export function getNormalizedObject<T>(
+  value: T,
+  options?: null | GetNormalizedObjectOptions,
+): T {
   if (Array.isArray(value)) {
-    return value.map(getNormalizedObject) as T
+    // With a lambda that captures options in place of getNormalizedItem, calls took up to 33% longer, also on a text.
+    // V8 allocates an object for the captured parameters at the start of every call
+    return value.map(getNormalizedItem, options) as T
   }
   if (!isPlainObject(value)) {
     checkJsonLike(value, 'getNormalizedObject')
@@ -19,16 +22,30 @@ export function getNormalizedObject<T>(value: T): T {
   }
 
   const keys = Object.keys(value)
-  sortKeys(keys)
+  if (options?.sortKeys) {
+    sortKeys(keys)
+  }
   const result: Record<string, unknown> = {}
   for (let i = 0, len = keys.length; i < len; i++) {
     const key = keys[i]
     const item = value[key]
     if (item != null) {
-      setOwnProperty(result, key, getNormalizedObject(item))
+      setOwnProperty(result, key, getNormalizedObject(item, options))
     }
   }
   return result as T
+}
+
+export type GetNormalizedObjectOptions = {
+  /** Sorts the keys of plain objects, so that equal data gives copies with the same JSON text */
+  sortKeys?: null | boolean
+}
+
+function getNormalizedItem(
+  this: null | undefined | GetNormalizedObjectOptions,
+  item: unknown,
+): unknown {
+  return getNormalizedObject(item, this)
 }
 
 /** Like keys.sort(), but faster on a short list */

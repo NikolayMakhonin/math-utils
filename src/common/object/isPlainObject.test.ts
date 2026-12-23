@@ -21,6 +21,8 @@ describe('isPlainObject', () => {
     test(0n, false)
     test(Symbol('a'), false)
     test(() => {}, false)
+    // A function whose prototype is Object.prototype, which a check of the prototype alone would accept
+    test(Function.prototype, false)
 
     test([], false)
     test(new Date(), false)

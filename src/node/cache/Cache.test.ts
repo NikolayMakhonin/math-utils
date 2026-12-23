@@ -22,7 +22,7 @@ import {
   isGzipCompressed,
 } from 'src/common/gzip/decompressGzip'
 
-const DIR_TMP = '-tmp/-test/cache'
+const DIR_TMP = '-tmp/-test/cache/' + process.pid
 const DIR_CACHE = DIR_TMP + '/cache'
 const DIR_CACHE_TMP = DIR_TMP + '/tmp'
 

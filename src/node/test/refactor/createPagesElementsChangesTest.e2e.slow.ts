@@ -16,7 +16,7 @@ import type {
   TGetAllElementsFilters,
 } from './types'
 
-const DIR_TMP = '-tmp/-test/createPagesElementsChangesTest'
+const DIR_TMP = '-tmp/-test/createPagesElementsChangesTest/' + process.pid
 const FILE_ACTUAL = DIR_TMP + '/actual.json'
 const FILE_EXPECTED = DIR_TMP + '/expected.json'
 const URL_PAGE = new URL('http://localhost/page')
@@ -252,6 +252,39 @@ describe('createPagesElementsChangesTest', () => {
         // end throws when the snapshots differ from the expected result
         const pages = await test.end({ checkExistUrlsOnly: false })
         expect(pages.test[URL_PAGE.href]).toEqual(statesOnce)
+      })
+    },
+  )
+
+  it(
+    'end writes the same file for the same snapshots, whatever the order in which handlePage took them',
+    { timeout: 60 * 1000 },
+    async () => {
+      await usePage(chromium, async page => {
+        async function getFileText(stateIds: string[]) {
+          // A file of its own for each order, because end writes the snapshots only when the file is missing
+          const expectedResultFile = `${DIR_TMP}/expected-${stateIds.join('-')}.json`
+          const test = createPagesElementsChangesTest({
+            actualResultFile: FILE_ACTUAL,
+            expectedResultFile,
+          })
+          await test.init(page)
+          for (let i = 0; i < stateIds.length; i++) {
+            // Loaded anew, because handlePage adds a style to the page, which the next snapshot would hold
+            await page.setContent('<div></div>')
+            await test.handlePage({
+              page,
+              testId: 'test',
+              url: URL_PAGE,
+              stateId: stateIds[i],
+            })
+          }
+          await test.end({ checkExistUrlsOnly: false })
+          return await fs.promises.readFile(expectedResultFile, 'utf-8')
+        }
+
+        const text = await getFileText(['a', 'b'])
+        expect(await getFileText(['b', 'a'])).toBe(text)
       })
     },
   )

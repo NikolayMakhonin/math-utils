@@ -53,7 +53,7 @@ describe('useAbortController', () => {
   })
 
   it('reads a thenable as await does, also one whose then returns nothing', async () => {
-    const result = useAbortController(() => ({
+    const result = useAbortController<unknown>(() => ({
       then(onFulfilled: (value: number) => void) {
         onFulfilled(3)
       },
@@ -66,17 +66,9 @@ describe('useAbortController', () => {
     function promiseOrValue(): PromiseOrValue<number> {
       return 1
     }
-    expectTypeOf(useAbortController(() => 1)).toEqualTypeOf<number>()
     expectTypeOf(useAbortController(() => Promise.resolve(1))).toEqualTypeOf<
       Promise<number>
     >()
-    expectTypeOf(
-      useAbortController(() => ({
-        then(onFulfilled: (value: number) => void) {
-          onFulfilled(1)
-        },
-      })),
-    ).toEqualTypeOf<Promise<number>>()
     expectTypeOf(useAbortController(promiseOrValue)).toEqualTypeOf<
       PromiseOrValue<number>
     >()

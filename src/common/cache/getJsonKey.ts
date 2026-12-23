@@ -1,4 +1,7 @@
-import { getNormalizedObject } from 'src/common/object'
+import {
+  getNormalizedObject,
+  type GetNormalizedObjectOptions,
+} from 'src/common/object'
 
 /**
  * Like JSON.stringify, but the order of the keys of plain objects does not change the text,
@@ -7,6 +10,8 @@ import { getNormalizedObject } from 'src/common/object'
  * Throws for a value that JSON cannot hold exactly, such as an object of a class, a function, or NaN
  */
 export function getJsonKey<T>(obj: T) {
-  obj = getNormalizedObject(obj)
+  obj = getNormalizedObject(obj, NORMALIZE_OPTIONS)
   return JSON.stringify(obj ?? null)
 }
+
+const NORMALIZE_OPTIONS: GetNormalizedObjectOptions = { sortKeys: true }

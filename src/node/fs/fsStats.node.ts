@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'fs'
 import { fsStats } from './fsStats'
 
-const DIR_TMP = '-tmp/-test/fsStats'
+const DIR_TMP = '-tmp/-test/fsStats/' + process.pid
 
 beforeEach(async () => {
   await fs.promises.rm(DIR_TMP, { recursive: true, force: true })

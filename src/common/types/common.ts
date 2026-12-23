@@ -23,28 +23,6 @@ export type PromiseOrValue<T> = Promise<T> | T
 
 export type PromiseLikeOrValue<T> = PromiseLike<T> | T
 
-/** Like PromiseLike, but its then can return anything, as await allows for an object or a function with a then method */
-export type Thenable<T> = {
-  // The rest parameter lets a then that requires a second callback, such as onRejected, fit this type
-  then(onFulfilled: (value: T) => unknown, ...args: never[]): unknown
-}
-
-export type ThenableOrValue<T> = Thenable<T> | T
-
-/**
- * A value that is surely no thenable: a primitive, or an object or a function whose then is missing or undefined.
- * Not void, since a function typed to return void can return a thenable
- */
-export type NonThenable =
-  | string
-  | number
-  | bigint
-  | boolean
-  | symbol
-  | null
-  | undefined
-  | (object & { then?: undefined })
-
 export type OfPromiseLike<T> = T extends PromiseLike<infer U> ? U : T
 
 export type Unsubscribe = () => void

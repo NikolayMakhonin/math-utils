@@ -261,7 +261,8 @@ export function createPagesElementsChangesTest({
     async end({ checkExistUrlsOnly }: { checkExistUrlsOnly: boolean }) {
       // The full snapshots serve exclusively repeated calls of handlePage
       pagesFull = {}
-      pages = getNormalizedObject(pages)
+      // Equal snapshots should give equal files, in whatever order handlePage took them
+      pages = getNormalizedObject(pages, { sortKeys: true })
 
       if (transform) {
         pages = objectTransform(pages, null, null, transform)

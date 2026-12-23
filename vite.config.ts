@@ -80,6 +80,9 @@ export default defineConfig(({ command }) => {
           {
             format: 'cjs',
             entryFileNames: '[name].cjs',
+            // Without it, the cjs build runs in sloppy mode, while src and its tests run in strict mode.
+            // In sloppy mode, getNormalizedObject without options takes a global variable named sortKeys for its option
+            strict: true,
           },
         ],
       },

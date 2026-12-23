@@ -19,7 +19,7 @@ describe('promiseLikeToPromise', () => {
 
   it('an object with a then method becomes a promise that calls its then at once and settles as it does', async () => {
     let thenCalls = 0
-    const resolved = promiseLikeToPromise({
+    const resolved = promiseLikeToPromise<unknown>({
       then(onFulfilled: (value: number) => void) {
         thenCalls++
         onFulfilled(2)
@@ -46,23 +46,15 @@ describe('promiseLikeToPromise', () => {
     ).rejects.toBe(error)
   })
 
-  it('types a promise, a value, and an object with a then method by what they give', () => {
+  it('types the result as a promise for a promise, and as a promise or a value for either of them', () => {
     function promiseOrValue(): PromiseOrValue<number> {
       return 1
     }
     expectTypeOf(promiseLikeToPromise(Promise.resolve(1))).toEqualTypeOf<
       Promise<number>
     >()
-    expectTypeOf(promiseLikeToPromise(1)).toEqualTypeOf<1>()
     expectTypeOf(promiseLikeToPromise(promiseOrValue())).toEqualTypeOf<
       PromiseOrValue<number>
     >()
-    expectTypeOf(
-      promiseLikeToPromise({
-        then(onFulfilled: (value: number) => void) {
-          onFulfilled(2)
-        },
-      }),
-    ).toEqualTypeOf<Promise<number>>()
   })
 })

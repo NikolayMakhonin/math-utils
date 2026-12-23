@@ -161,16 +161,6 @@ describe('withAbortSignal', () => {
       withAbortSignal({ func: () => Promise.resolve(1), abortSignal }),
     ).toEqualTypeOf<Promise<number>>()
     expectTypeOf(
-      withAbortSignal({
-        func: () => ({
-          then(onFulfilled: (value: number) => void) {
-            onFulfilled(1)
-          },
-        }),
-        abortSignal,
-      }),
-    ).toEqualTypeOf<Promise<number>>()
-    expectTypeOf(
       withAbortSignal({ func: promiseOrValue, abortSignal }),
     ).toEqualTypeOf<PromiseOrValue<number>>()
     expectTypeOf(

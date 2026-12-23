@@ -1,5 +1,6 @@
 /*
 !/build
+!/MIGRATION.md
 /build/**/*.test.*
 /build/**/*.stress.*
 /build/**/*.perf.*

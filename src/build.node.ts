@@ -60,6 +60,21 @@ describe('build', { timeout: 2 * 60 * 1000 }, () => {
     }
   })
 
+  it('every cjs file runs in strict mode, as the ES modules of its source do', async () => {
+    const files = await fs.promises.readdir(OUT_DIR, { recursive: true })
+    const cjsFiles = files.filter(o => /\.c?js$/.test(o))
+    expect(cjsFiles.length).toBeGreaterThanOrEqual(ENTRIES.length)
+    const sloppyFiles: string[] = []
+    for (let i = 0; i < cjsFiles.length; i++) {
+      const file = path.join(OUT_DIR, cjsFiles[i])
+      const code = await fs.promises.readFile(file, 'utf8')
+      if (!code.startsWith('"use strict";')) {
+        sloppyFiles.push(cjsFiles[i])
+      }
+    }
+    expect(sloppyFiles).toEqual([])
+  })
+
   it('cjs bundle creates and terminates a vite worker', async () => {
     const file = path.join(OUT_DIR, 'common/index.cjs')
     const result = await createWorkerInNode(

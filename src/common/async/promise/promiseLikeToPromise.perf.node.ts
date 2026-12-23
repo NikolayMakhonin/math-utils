@@ -44,7 +44,7 @@ describe('promiseLikeToPromise perf', () => {
         },
         () => {
           for (let i = 0; i < CALLS_COUNT; i++) {
-            RESULTS_THENABLES[i] = target(THENABLES[i % INPUTS_COUNT])
+            RESULTS_THENABLES[i] = target<unknown>(THENABLES[i % INPUTS_COUNT])
           }
           return RESULTS_THENABLES
         },

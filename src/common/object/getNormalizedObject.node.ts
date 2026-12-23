@@ -7,6 +7,6 @@ describe('getNormalizedObject', () => {
       await calcMinifiedSize([
         new URL('./getNormalizedObject.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(487)
+    ).toBeLessThanOrEqual(537)
   })
 })

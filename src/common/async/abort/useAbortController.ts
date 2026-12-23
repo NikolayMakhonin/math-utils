@@ -4,10 +4,8 @@ import {
 } from '@flemist/abort-controller-fast'
 import { runWithFinally } from 'src/common/async/runWithFinally'
 import type {
-  NonThenable,
+  PromiseLikeOrValue,
   PromiseOrValue,
-  Thenable,
-  ThenableOrValue,
 } from 'src/common/types/common'
 
 /**
@@ -15,16 +13,13 @@ import type {
  * the promise that it returns, so that the work that func started with the signal stops
  */
 export function useAbortController<T>(
-  func: (abortSignal: IAbortSignalFast) => Thenable<T>,
+  func: (abortSignal: IAbortSignalFast) => PromiseLike<T>,
 ): Promise<T>
-export function useAbortController<T extends NonThenable>(
-  func: (abortSignal: IAbortSignalFast) => T,
-): T
 export function useAbortController<T>(
-  func: (abortSignal: IAbortSignalFast) => ThenableOrValue<T>,
+  func: (abortSignal: IAbortSignalFast) => PromiseLikeOrValue<T>,
 ): PromiseOrValue<T>
 export function useAbortController<T>(
-  func: (abortSignal: IAbortSignalFast) => ThenableOrValue<T>,
+  func: (abortSignal: IAbortSignalFast) => PromiseLikeOrValue<T>,
 ): PromiseOrValue<T> {
   const abortController = new AbortControllerFast()
   return runWithFinally(

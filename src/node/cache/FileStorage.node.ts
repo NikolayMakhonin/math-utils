@@ -5,7 +5,7 @@ import { FileStorage, getFileStoragePath } from './FileStorage'
 import { FileStatStorage } from './FileStatStorage'
 import { createConverterSubPath } from './createConverterSubPath'
 
-const DIR_TMP = '-tmp/-test/FileStorage'
+const DIR_TMP = '-tmp/-test/FileStorage/' + process.pid
 const DIR_STORAGE = DIR_TMP + '/storage'
 
 function createStorage(prefix?: null | string): FileStorage {

@@ -3,7 +3,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { writeFileThroughTmp } from './writeFileThroughTmp'
 
-const DIR_TMP = '-tmp/-test/writeFileThroughTmp'
+const DIR_TMP = '-tmp/-test/writeFileThroughTmp/' + process.pid
 const FILE_PATH = DIR_TMP + '/dir/file'
 const TMP_PATH = DIR_TMP + '/tmp/file.tmp'
 

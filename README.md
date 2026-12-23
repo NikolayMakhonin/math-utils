@@ -5,6 +5,8 @@
 
 Simple simple utils
 
+[Migration guide](MIGRATION.md) for updates to a new major version
+
 # License
 
 [Unlimited Free](LICENSE)

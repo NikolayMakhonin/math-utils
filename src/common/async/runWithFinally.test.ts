@@ -4,9 +4,10 @@ import type { PromiseOrValue } from 'src/common/types/common'
 import { runWithFinally } from './runWithFinally'
 
 describe('runWithFinally', () => {
-  function thenableOf<T>(value: T) {
+  // Typed as unknown, as code without types gives it, because PromiseLike refuses a then that returns nothing
+  function thenableOf(value: unknown): unknown {
     return {
-      then(onFulfilled: (value: T) => void) {
+      then(onFulfilled: (value: unknown) => void) {
         onFulfilled(value)
       },
     }
@@ -151,10 +152,10 @@ describe('runWithFinally', () => {
     expect(
       await runWithFinally(
         () => thenableOf(9),
-        context => context + 1,
+        context => [context],
         null,
       ),
-    ).toBe(10)
+    ).toEqual([9])
     await expect(
       runWithFinally(
         null,
@@ -178,14 +179,16 @@ describe('runWithFinally', () => {
     function onFinallyUnknown(): unknown {
       return undefined
     }
-    expectTypeOf(runWithFinally(null, () => 1, null)).toEqualTypeOf<number>()
+    expectTypeOf(runWithFinally(null, () => 1, null)).toEqualTypeOf<
+      PromiseOrValue<number>
+    >()
     expectTypeOf(
       runWithFinally(
         null,
         () => 1,
         () => set.add(1),
       ),
-    ).toEqualTypeOf<number>()
+    ).toEqualTypeOf<PromiseOrValue<number>>()
     expectTypeOf(runWithFinally(null, () => 1, EMPTY_FUNC)).toEqualTypeOf<
       PromiseOrValue<number>
     >()
@@ -196,12 +199,9 @@ describe('runWithFinally', () => {
       runWithFinally(
         null,
         () => 1,
-        () => thenableOf(undefined),
+        () => Promise.resolve(2),
       ),
     ).toEqualTypeOf<PromiseOrValue<number>>()
-    expectTypeOf(runWithFinally(null, () => thenableOf(1), null)).toEqualTypeOf<
-      Promise<number>
-    >()
     expectTypeOf(
       runWithFinally(
         () => Promise.resolve(1),
