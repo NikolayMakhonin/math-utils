@@ -1,6 +1,7 @@
 export type TruncateStringOptions = {
   /** Remove the start of the string instead of its end */
   fromStart?: null | boolean
+  /** Add `…` at the side where code units were removed */
   appendEllipsis?: null | boolean
   /**
    * Add the number of removed code units (as counted by str.length) as `(5)`,
@@ -10,9 +11,10 @@ export type TruncateStringOptions = {
 }
 
 /**
- * Cuts str to at most maxLength code units. The ellipsis and the truncated length
- * are omitted when they do not fit. A surrogate pair is never cut in half.
- * Throws for a maxLength below 0 or NaN
+ * Cuts str to at most maxLength code units. A null or undefined maxLength sets no limit,
+ * and a null or undefined str gives null.
+ * The ellipsis and the truncated length are omitted when they do not fit.
+ * A surrogate pair is never cut in half. Throws for a maxLength below 0 or NaN
  */
 export function truncateString(
   str: string,
@@ -39,19 +41,28 @@ export function truncateString(
   if (!(maxLength >= 0)) {
     throw new Error(`[truncateString] maxLength (${maxLength}) should be >= 0`)
   }
+  return cutString(str, maxLength, options)
+}
 
+// Cuts a str that is longer than maxLength
+function cutString(
+  str: string,
+  maxLength: number,
+  options: null | undefined | TruncateStringOptions,
+): string {
   const fromStart = options?.fromStart
   const ellipsis = options?.appendEllipsis ? '…' : ''
-  const tagLength = options?.appendTruncatedLength
-    ? String(str.length).length + 2
+  // The longest tag holds str.length, because no more code units can be removed
+  const tagLengthMax = options?.appendTruncatedLength
+    ? String(str.length).length + '()'.length
     : 0
-  const contentLength = maxLength - ellipsis.length - tagLength
+  const contentLength = maxLength - ellipsis.length - tagLengthMax
   if (contentLength < 0) {
     return sliceSurrogateSafe(str, maxLength, fromStart)
   }
 
   const content = sliceSurrogateSafe(str, contentLength, fromStart)
-  const tag = tagLength > 0 ? `(${str.length - content.length})` : ''
+  const tag = tagLengthMax > 0 ? `(${str.length - content.length})` : ''
   return fromStart ? tag + ellipsis + content : content + ellipsis + tag
 }
 
@@ -65,10 +76,19 @@ function sliceSurrogateSafe(
   fromStart: null | undefined | boolean,
 ): string {
   if (fromStart) {
-    const start = str.length - length
-    const isLowSurrogate = (str.charCodeAt(start) & 0xfc00) === 0xdc00
+    // Both charCodeAt and slice round a fraction down. That is right for the length below, but here it would keep one
+    // code unit too many
+    const start = str.length - Math.floor(length)
+    const isLowSurrogate =
+      (str.charCodeAt(start) & SURROGATE_MASK) === SURROGATE_LOW
     return str.slice(isLowSurrogate ? start + 1 : start)
   }
-  const isHighSurrogate = (str.charCodeAt(length - 1) & 0xfc00) === 0xd800
+  const isHighSurrogate =
+    (str.charCodeAt(length - 1) & SURROGATE_MASK) === SURROGATE_HIGH
   return str.slice(0, isHighSurrogate ? length - 1 : length)
 }
+
+// The upper 6 bits of a code unit tell whether it is a high surrogate, the first of a pair, or a low one, the second
+const SURROGATE_MASK = 0xfc00
+const SURROGATE_HIGH = 0xd800
+const SURROGATE_LOW = 0xdc00

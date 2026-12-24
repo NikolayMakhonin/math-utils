@@ -76,6 +76,12 @@
     "./src/common/number/prime.*",
     "./src/common/random/Random.*",
     "./src/common/async/priority/Priority.*",
-    "./src/common/object/deepEqualJsonLike.*"
+    "./src/common/object/deepEqualJsonLike.*",
+    "./src/common/object/deepEqualJsonLikeMap.*",
+    "./src/common/number/minMax.*",
+    "./src/common/string/format/truncateString.*",
+    "./src/common/object/compareJsonLike.*",
+    "./src/common/debug/console/methodsReplace.*",
+    "./src/common/debug/console/consoleReplace.*"
   ]
 }

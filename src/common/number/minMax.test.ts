@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import { max, min, minMax } from './minMax'
 
+type NumberOrNull = number | null | undefined
+
 describe('minMax', () => {
   function test(
-    value: number | null | undefined,
-    min: number | null | undefined,
-    max: number | null | undefined,
-    expected: number | null | undefined,
+    value: NumberOrNull,
+    _min: NumberOrNull,
+    _max: NumberOrNull,
+    expected: NumberOrNull,
   ) {
-    expect(minMax(value, min, max)).toBe(expected)
+    expect(minMax(value, _min, _max)).toBe(expected)
   }
 
   it('base', () => {
@@ -31,59 +33,95 @@ describe('minMax', () => {
     test(5, 0, 10, 5)
     test(10, 0, 10, 10)
     test(15, 0, 10, 10)
+    test(null, 5, 10, 5)
     test(-0.5, -1, 1, -0.5)
     test(5, 10, 10, 10)
     test(5, -Infinity, Infinity, 5)
+    // As Math.max, which takes 0 for larger than -0
+    test(-0, 0, 10, 0)
   })
 
   it('errors', () => {
-    expect(() => minMax(NaN, 0, 10)).toThrow(
-      '[minMax] value (NaN), min (0), and max (10) should not be NaN',
-    )
-    expect(() => minMax(5, NaN, 10)).toThrow('min (NaN)')
-    expect(() => minMax(5, 0, NaN)).toThrow('max (NaN)')
-    expect(() => minMax(null, NaN, null)).toThrow('min (NaN)')
-    expect(() => minMax(5, 10, 0)).toThrow(
-      '[minMax] min (10) should be <= max (0)',
-    )
-    expect(() => minMax(null, 0, -1)).toThrow('min (0) should be <= max (-1)')
+    function testError(
+      value: NumberOrNull,
+      _min: NumberOrNull,
+      _max: NumberOrNull,
+      message: string,
+    ) {
+      expect(() => minMax(value, _min, _max)).toThrow(
+        new Error(`[minMax] ${message}`),
+      )
+    }
+
+    testError(NaN, 0, 10, 'value should not be NaN')
+    testError(NaN, null, null, 'value should not be NaN')
+    testError(5, NaN, 10, 'min (NaN) should be <= max (10)')
+    testError(5, 0, NaN, 'min (0) should be <= max (NaN)')
+    testError(null, NaN, null, 'min (NaN) should be <= max (null)')
+    testError(null, null, NaN, 'min (null) should be <= max (NaN)')
+    testError(5, 10, 0, 'min (10) should be <= max (0)')
+    testError(null, 0, -1, 'min (0) should be <= max (-1)')
   })
 })
 
 describe('min', () => {
+  function test(a: NumberOrNull, b: NumberOrNull, expected: NumberOrNull) {
+    expect(min(a, b)).toBe(expected)
+    // eslint-disable-next-line sonarjs/arguments-order -- the swapped order checks that the order changes no result
+    expect(min(b, a)).toBe(expected)
+  }
+
   it('base', () => {
-    expect(min(null, null)).toBe(null)
-    expect(min(undefined, 5)).toBe(5)
-    expect(min(5, null)).toBe(5)
-    expect(min(5, 3)).toBe(3)
-    expect(min(-Infinity, 3)).toBe(-Infinity)
+    test(null, null, null)
+    test(undefined, undefined, undefined)
+    test(null, 5, 5)
+    test(undefined, 5, 5)
+    test(3, 5, 3)
+    test(-Infinity, 3, -Infinity)
+    test(-0, 0, -0)
   })
 
   it('errors', () => {
-    expect(() => min(NaN, 5)).toThrow(
-      '[min] a (NaN) and b (5) should not be NaN',
-    )
-    expect(() => min(5, NaN)).toThrow('b (NaN)')
-    expect(() => min(NaN, null)).toThrow('a (NaN)')
-    expect(() => min(null, NaN)).toThrow('b (NaN)')
+    function testError(a: NumberOrNull, b: NumberOrNull) {
+      expect(() => min(a, b)).toThrow(
+        new Error(`[min] a (${a}) and b (${b}) should not be NaN`),
+      )
+    }
+
+    testError(NaN, 5)
+    testError(5, NaN)
+    testError(NaN, null)
+    testError(null, NaN)
   })
 })
 
 describe('max', () => {
+  function test(a: NumberOrNull, b: NumberOrNull, expected: NumberOrNull) {
+    expect(max(a, b)).toBe(expected)
+    // eslint-disable-next-line sonarjs/arguments-order -- the swapped order checks that the order changes no result
+    expect(max(b, a)).toBe(expected)
+  }
+
   it('base', () => {
-    expect(max(null, null)).toBe(null)
-    expect(max(undefined, 5)).toBe(5)
-    expect(max(5, null)).toBe(5)
-    expect(max(5, 3)).toBe(5)
-    expect(max(Infinity, 3)).toBe(Infinity)
+    test(null, null, null)
+    test(undefined, undefined, undefined)
+    test(null, 5, 5)
+    test(undefined, 5, 5)
+    test(3, 5, 5)
+    test(Infinity, 3, Infinity)
+    test(-0, 0, 0)
   })
 
   it('errors', () => {
-    expect(() => max(NaN, 5)).toThrow(
-      '[max] a (NaN) and b (5) should not be NaN',
-    )
-    expect(() => max(5, NaN)).toThrow('b (NaN)')
-    expect(() => max(NaN, null)).toThrow('a (NaN)')
-    expect(() => max(null, NaN)).toThrow('b (NaN)')
+    function testError(a: NumberOrNull, b: NumberOrNull) {
+      expect(() => max(a, b)).toThrow(
+        new Error(`[max] a (${a}) and b (${b}) should not be NaN`),
+      )
+    }
+
+    testError(NaN, 5)
+    testError(5, NaN)
+    testError(NaN, null)
+    testError(null, NaN)
   })
 })

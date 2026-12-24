@@ -4,8 +4,10 @@ import {
 } from '@flemist/abort-controller-fast'
 import { runWithFinally } from 'src/common/async/runWithFinally'
 import type { EnumOf } from 'src/common/types/common'
+import { methodsReplace } from './methodsReplace'
 
-// TODO: write doc comments
+// docs: https://console.spec.whatwg.org/
+/** The name of a method of the console. The list holds every method of the Console Standard */
 export type ConsoleMethod = EnumOf<typeof ConsoleMethod>
 export const ConsoleMethod = {
   log: 'log',
@@ -29,76 +31,71 @@ export const ConsoleMethod = {
   clear: 'clear',
 } as const
 
-const consoleMethods: ConsoleMethod[] =
+const CONSOLE_METHODS: ConsoleMethod[] =
   /* @__PURE__ */ Object.values(ConsoleMethod)
 
-// TODO: write doc comments
+/* eslint-disable @typescript-eslint/no-explicit-any -- With unknown, the global console would not fit ConsoleMethods,
+   because its assert takes a boolean, and a handler could not read a property of an argument */
+
+/** An object with every method of the console, such as the global console */
 export type ConsoleMethods = Record<ConsoleMethod, (...args: any[]) => void>
 
-// TODO: write doc comments
-export function consoleReplace(
-  handler: (console: ConsoleMethods, level: ConsoleMethod, args: any[]) => void,
-): () => void {
-  const methodsPrev = {} as ConsoleMethods
-  const consolePrev = {} as ConsoleMethods
-  for (let i = 0, len = consoleMethods.length; i < len; i++) {
-    const level = consoleMethods[i]
-    const method: ConsoleMethods[ConsoleMethod] = console[level]
-    methodsPrev[level] = method
-    consolePrev[level] = (...args: any[]) => method.apply(console, args)
-    console[level] = (...args: any[]) => {
-      handler(consolePrev, level, args)
-    }
-  }
-  return () => {
-    for (let i = 0, len = consoleMethods.length; i < len; i++) {
-      const level = consoleMethods[i]
-      console[level] = methodsPrev[level]
-    }
-  }
-}
-
-// TODO: write doc comments
-export type WithConsoleReplaceFunc = <T>(
-  callback: (abortSignal: IAbortSignalFast) => T,
-) => T
-
+/**
+ * Gets every call of a replaced console, the name of the method as level and its arguments as args.
+ * The object console holds the methods from before the replacement, by which the handler can print. A call of the global
+ * console inside the handler would call the handler again
+ */
 export type WithConsoleReplaceHandler = (
   console: ConsoleMethods,
   level: ConsoleMethod,
   args: any[],
 ) => void
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
-// TODO: write doc comments
+/**
+ * Replaces every method of the global console by a call of handler. Returns a function that ends the replacement.
+ * Replacements can overlap and end in any order. The last one gets the calls, and the console that its handler gets
+ * passes them to the one before it. After the end of all of them the console has its original methods again
+ */
+export function consoleReplace(handler: WithConsoleReplaceHandler): () => void {
+  return methodsReplace(console, CONSOLE_METHODS, replacements, handler)
+}
+
+const replacements: ConsoleMethods[] = []
+
+/** Runs callback while the console is replaced, and returns its result. The signal tells callback to stop */
+export type WithConsoleReplaceFunc = <T>(
+  callback: (abortSignal: IAbortSignalFast) => T,
+) => T
+
+/**
+ * Like consoleReplace, but the returned function replaces the console only while it runs callback. When callback
+ * returns a promise, the replacement ends once the promise settles.
+ * The first error that handler throws aborts the signal of the run. The run fails with this error once callback ends,
+ * whatever callback returns or throws
+ */
 export function withConsoleReplace(
   handler: WithConsoleReplaceHandler,
 ): WithConsoleReplaceFunc {
-  return function _withConsoleReplace<T>(
+  return function callWithConsoleReplace<T>(
     callback: (abortSignal: IAbortSignalFast) => T,
   ): T {
     const abortController = new AbortControllerFast()
-
-    const _handler: WithConsoleReplaceHandler = (console, level, args) => {
+    const restore = consoleReplace((console, level, args) => {
       try {
         handler(console, level, args)
       } catch (err) {
-        if (!abortController.signal.aborted) {
-          abortController.abort(err)
-        }
+        // Only the first call changes the signal
+        abortController.abort(err)
       }
-    }
-
-    const restore = consoleReplace(_handler)
-
-    const _restore = () => {
-      restore()
-      abortController.signal.throwIfAborted()
-    }
-
+    })
     return runWithFinally(
       null,
       () => callback(abortController.signal),
-      _restore,
+      () => {
+        restore()
+        abortController.signal.throwIfAborted()
+      },
     ) as T
   }
 }

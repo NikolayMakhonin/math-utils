@@ -3,8 +3,9 @@ import { consoleReplace, withConsoleReplace } from './consoleReplace'
 
 describe('consoleReplace', () => {
   it('base', () => {
+    const { log } = console
     const calls: unknown[][] = []
-    const restore = consoleReplace((console, level, args) => {
+    const restore = consoleReplace((_console, level, args: unknown[]) => {
       calls.push([level, ...args])
     })
     try {
@@ -17,24 +18,25 @@ describe('consoleReplace', () => {
       ['log', 'a', 1],
       ['error', 'b'],
     ])
-  })
-
-  it('restore puts back the replaced functions', () => {
-    const log = console.log
-    const restore = consoleReplace(() => {})
-    expect(console.log).not.toBe(log)
-    restore()
     expect(console.log).toBe(log)
   })
 
+  it('restore puts the console back as it was', () => {
+    const consoleBefore = { ...console }
+    const restore = consoleReplace(() => {})
+    expect({ ...console }).not.toStrictEqual(consoleBefore)
+    restore()
+    expect({ ...console }).toStrictEqual(consoleBefore)
+  })
+
   it('a nested replacement passes messages to the outer one', () => {
-    const calls: unknown[] = []
-    const restoreOuter = consoleReplace((console, level, args) => {
-      calls.push('outer ' + args[0])
+    const calls: string[] = []
+    const restoreOuter = consoleReplace((_console, _level, args: string[]) => {
+      calls.push(`outer ${args[0]}`)
     })
     try {
-      const restoreInner = consoleReplace((console, level, args) => {
-        calls.push('inner ' + args[0])
+      const restoreInner = consoleReplace((console, level, args: string[]) => {
+        calls.push(`inner ${args[0]}`)
         console[level](...args)
       })
       console.log('a')
@@ -45,13 +47,58 @@ describe('consoleReplace', () => {
     }
     expect(calls).toEqual(['inner a', 'outer a', 'outer b'])
   })
+
+  it('replacements that overlap can end in any order', () => {
+    const { log } = console
+    const calls: string[] = []
+    function replace(name: string) {
+      return consoleReplace((console, level, args: string[]) => {
+        calls.push(`${name} ${args[0]}`)
+        console[level](...args)
+      })
+    }
+
+    // Stands in place of the original console, so that the test prints nothing
+    const restoreBase = consoleReplace((_console, _level, args: string[]) => {
+      calls.push(`base ${args[0]}`)
+    })
+    try {
+      const restoreFirst = replace('first')
+      const restoreSecond = replace('second')
+      const restoreThird = replace('third')
+      console.log('a')
+      restoreSecond()
+      // An end that is called again changes nothing
+      restoreSecond()
+      console.log('b')
+      restoreFirst()
+      console.log('c')
+      restoreThird()
+      console.log('d')
+    } finally {
+      restoreBase()
+    }
+    expect(calls).toEqual([
+      'third a',
+      'second a',
+      'first a',
+      'base a',
+      'third b',
+      'first b',
+      'base b',
+      'third c',
+      'base c',
+      'base d',
+    ])
+    expect(console.log).toBe(log)
+  })
 })
 
 describe('withConsoleReplace', () => {
   it('replaces the console until callback returns or throws', () => {
     const { log } = console
     const calls: unknown[][] = []
-    const withCalls = withConsoleReplace((console, level, args) => {
+    const withCalls = withConsoleReplace((_console, level, args: unknown[]) => {
       calls.push([level, ...args])
     })
 
@@ -79,7 +126,7 @@ describe('withConsoleReplace', () => {
   it('replaces the console until the promise of callback settles', async () => {
     const { log } = console
     const calls: unknown[][] = []
-    const withCalls = withConsoleReplace((console, level, args) => {
+    const withCalls = withConsoleReplace((_console, level, args: unknown[]) => {
       calls.push([level, ...args])
     })
 

@@ -42,9 +42,18 @@ The numbers come in another order than in version 5, even for the same `count` a
 new Random(rnd.seed)
 ```
 
-### `minMax`
+### `min`, `max`, `minMax`, `numberMod`
 
-It throws if `min` is greater than `max`. Version 5 returned `max`. For example, `minMax(index, 0, items.length - 1)` throws for an empty list, so check the list before the call.
+They throw for `NaN`. Version 5 returned `NaN`. If your code checks the result for `NaN`, check the number before the call instead:
+
+```ts
+const value = parseFloat(text)
+const percent = Number.isNaN(value) ? null : minMax(value, 0, 100)
+```
+
+`minMax` also throws if `min` is greater than `max`. Version 5 returned `max`. For example, `minMax(index, 0, items.length - 1)` throws for an empty list, so check the list before the call.
+
+`numberMod` also throws if the value is infinite, or if `mod` is not a finite number above 0. Version 5 returned a number or `NaN` in these cases.
 
 ### `TaskRepeated`, `createTaskRepeated`, `withRetry`
 
@@ -83,7 +92,7 @@ consoleReplace((console, level, args) => {
 
 `consoleIntercept` hides these calls too, as it hides `console.log`. To print one of them anyway, save its method before you call `consoleIntercept`, for example `const { table } = console`.
 
-### `getNormalizedObject`, `deepCloneJsonLike`, `deepEqualJsonLike`, `compareJsonLike`, `getJsonKey`, `getHashKey`
+### `getNormalizedObject`, `deepCloneJsonLike`, `deepEqualJsonLike`, `deepEqualJsonLikeMap`, `compareJsonLike`, `getJsonKey`, `getHashKey`
 
 They throw for a value that JSON cannot hold: a `Date`, an instance of a class, a function, `NaN`, or `Infinity`. Version 5 accepted most of them. Convert such values before the call, for example a date with `toISOString()`. This also applies to the arguments of a function that you cache with `createFileCacheOptions`, unless you pass your own `converterInput`.
 

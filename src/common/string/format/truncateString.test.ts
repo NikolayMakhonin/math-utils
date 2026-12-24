@@ -56,6 +56,7 @@ describe('truncateString', () => {
 
   it('appendEllipsis and appendTruncatedLength', () => {
     const options = { appendEllipsis: true, appendTruncatedLength: true }
+    test('abc', 20, options, 'abc')
     test('abcdefgh', 6, options, 'ab…(6)')
     test('abcdefgh', 4, options, '…(8)')
     test('abcdefgh', 6, { ...options, fromStart: true }, '(6)…gh')
@@ -100,13 +101,27 @@ describe('truncateString', () => {
     test('a\udc00b', 2, { fromStart: true }, 'b')
   })
 
+  it('a fraction as maxLength counts as the integer below it', () => {
+    test('abc', 2.5, null, 'ab')
+    test('abc', 2.5, { fromStart: true }, 'bc')
+    const options = { appendEllipsis: true, appendTruncatedLength: true }
+    test('abcdefgh', 6.5, options, 'ab…(6)')
+    test('abcdefgh', 6.5, { ...options, fromStart: true }, '(6)…gh')
+  })
+
   it('errors', () => {
-    expect(() => truncateString('abc', -1)).toThrow(
-      '[truncateString] maxLength (-1) should be >= 0',
-    )
-    expect(() => truncateString('abc', -1, { fromStart: true })).toThrow(
-      'maxLength (-1)',
-    )
-    expect(() => truncateString('', NaN)).toThrow('maxLength (NaN)')
+    function testError(
+      str: string,
+      maxLength: number,
+      options: null | TruncateStringOptions,
+    ) {
+      expect(() => truncateString(str, maxLength, options)).toThrow(
+        new Error(`[truncateString] maxLength (${maxLength}) should be >= 0`),
+      )
+    }
+
+    testError('abc', -1, null)
+    testError('abc', -1, { fromStart: true })
+    testError('', NaN, null)
   })
 })

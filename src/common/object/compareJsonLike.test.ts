@@ -5,6 +5,7 @@ import { deepEqualJsonLike } from './deepEqualJsonLike'
 describe('compareJsonLike', () => {
   function test(a: unknown, b: unknown, expected: -1 | 0 | 1) {
     expect(compareJsonLike(a, b)).toBe(expected)
+    // eslint-disable-next-line sonarjs/arguments-order -- the swapped order checks that it turns the result around
     expect(compareJsonLike(b, a)).toBe(expected === 0 ? 0 : -expected)
     expect(deepEqualJsonLike(a, b)).toBe(expected === 0)
   }
@@ -50,6 +51,9 @@ describe('compareJsonLike', () => {
     test({ a: 1, b: 2 }, { b: 2, a: 1 }, 0)
     test({ a: 2, b: 1 }, { a: 1, b: 2 }, 1)
     test({ b: 1, a: 2 }, { a: 1, b: 2 }, 1)
+    // The smaller key a decides, also where one object lacks it
+    test({ b: 2 }, { a: 1, b: 1 }, -1)
+    test({ a: 2 }, { a: 1, b: 1 }, 1)
     test({ a: { b: [1, { c: 2 }] } }, { a: { b: [1, { c: 2 }] } }, 0)
     test({ a: { b: [1, { c: 2 }] } }, { a: { b: [1, { c: 3 }] } }, -1)
   })
@@ -84,6 +88,50 @@ describe('compareJsonLike', () => {
     test({ __proto__: null, a: 1 }, { a: 1 }, 0)
   })
 
+  it('sorts values of every kind', () => {
+    const sorted = [
+      null,
+      false,
+      true,
+      -1,
+      0,
+      1.5,
+      10,
+      [],
+      [1],
+      [1, 2],
+      [2],
+      {},
+      { b: 1 },
+      { a: 1 },
+      { a: 1, b: 1 },
+      '',
+      'B',
+      'a',
+      'b',
+    ]
+    const values = [...sorted].reverse()
+    values.sort(compareJsonLike)
+    expect(values).toEqual(sorted)
+  })
+
+  it('compares no property that an object inherits from Object.prototype', () => {
+    const objectPrototype = Object.prototype as { inherited?: unknown }
+    objectPrototype.inherited = 1
+    try {
+      test({ a: 1 }, { a: 1 }, 0)
+      test({ inherited: 1 }, {}, 1)
+    } finally {
+      delete objectPrototype.inherited
+    }
+  })
+
+  it('a value outside JSON after the first difference gives no error', () => {
+    test([1, new Date(1)], [2, new Date(1)], -1)
+    test({ a: 1, b: new Date(1) }, { a: 2, b: new Date(1) }, -1)
+    test([new Date(1)], [], 1)
+  })
+
   it('a value outside JSON identical to its counterpart compares as 0', () => {
     const date = new Date(1)
     test(date, date, 0)
@@ -91,46 +139,27 @@ describe('compareJsonLike', () => {
   })
 
   it('errors', () => {
-    expect(() => compareJsonLike(NaN, 0)).toThrow(
-      '[compareJsonLike] NaN is not a JSON value',
-    )
-    expect(() => compareJsonLike(0, NaN)).toThrow('NaN is not a JSON value')
-    expect(() => compareJsonLike(NaN, NaN)).toThrow('NaN is not a JSON value')
-    expect(() => compareJsonLike({ a: NaN }, { a: 0 })).toThrow(
-      'NaN is not a JSON value',
-    )
-    expect(() => compareJsonLike(Infinity, 0)).toThrow(
-      'Infinity is not a JSON value',
-    )
-    expect(() => compareJsonLike(new Date(1), new Date(1))).toThrow(
-      'an object of class Date is not a JSON value',
-    )
-    expect(() => compareJsonLike(new Date(1), {})).toThrow(
-      'an object of class Date',
-    )
-    expect(() => compareJsonLike({}, new Date(1))).toThrow(
-      'an object of class Date',
-    )
-    expect(() => compareJsonLike({ a: new Date(1) }, { a: {} })).toThrow(
-      'an object of class Date',
-    )
-    expect(() => compareJsonLike([], new Date(1))).toThrow(
-      'an object of class Date',
-    )
-    expect(() => compareJsonLike(new Date(1), [])).toThrow(
-      'an object of class Date',
-    )
-    expect(() => compareJsonLike(() => {}, 'a')).toThrow(
-      'a function is not a JSON value',
-    )
-    expect(() => compareJsonLike(null, Symbol('s'))).toThrow(
-      'a symbol is not a JSON value',
-    )
-    expect(() => compareJsonLike(new Map(), null)).toThrow(
-      'an object of class Map',
-    )
-    expect(() => compareJsonLike(BigInt(1), BigInt(2))).toThrow(
-      'a bigint is not a JSON value',
-    )
+    function testError(a: unknown, b: unknown, description: string) {
+      const error = new Error(
+        `[compareJsonLike] ${description} is not a JSON value`,
+      )
+      expect(() => compareJsonLike(a, b)).toThrow(error)
+      // eslint-disable-next-line sonarjs/arguments-order -- the swapped order checks that the order changes no error
+      expect(() => compareJsonLike(b, a)).toThrow(error)
+    }
+
+    testError(NaN, 0, 'NaN')
+    testError(NaN, NaN, 'NaN')
+    testError({ a: NaN }, { a: 0 }, 'NaN')
+    testError(Infinity, 0, 'Infinity')
+    testError(new Date(1), new Date(1), 'an object of class Date')
+    testError(new Date(1), {}, 'an object of class Date')
+    testError(new Date(1), [], 'an object of class Date')
+    testError({ a: new Date(1) }, { a: {} }, 'an object of class Date')
+    testError({ a: new Date(1) }, {}, 'an object of class Date')
+    testError(new Map(), null, 'an object of class Map')
+    testError(() => {}, 'a', 'a function')
+    testError(Symbol('s'), null, 'a symbol')
+    testError(BigInt(1), BigInt(2), 'a bigint')
   })
 })

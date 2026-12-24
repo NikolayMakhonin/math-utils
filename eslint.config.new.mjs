@@ -60,6 +60,12 @@ const FILES = [
   'src/common/random/Random.*',
   'src/common/async/priority/Priority.*',
   'src/common/object/deepEqualJsonLike.*',
+  'src/common/object/deepEqualJsonLikeMap.*',
+  'src/common/number/minMax.*',
+  'src/common/string/format/truncateString.*',
+  'src/common/object/compareJsonLike.*',
+  'src/common/debug/console/methodsReplace.*',
+  'src/common/debug/console/consoleReplace.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [
