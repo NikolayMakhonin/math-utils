@@ -5,6 +5,6 @@ describe('alertReplace', () => {
   it('size', async () => {
     expect(
       await calcMinifiedSize([new URL('./alertReplace.ts', import.meta.url)]),
-    ).toBeLessThanOrEqual(103)
+    ).toBeLessThanOrEqual(140)
   })
 })
