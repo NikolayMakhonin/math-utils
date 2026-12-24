@@ -1,5 +1,3 @@
-import { fixFloat } from 'src/common/number/round'
-
 // Это нужно было для кастомного редактора тем оформления,
 // нужно ли это сейчас?
 export function rgbaToHex(value: string) {
@@ -45,14 +43,14 @@ export function hexToRgba(value: string) {
         g = parseInt(hex[1] + hex[1], 16)
         b = parseInt(hex[2] + hex[2], 16)
         if (hex.length === 4) {
-          a = fixFloat(parseInt(hex[3] + hex[3], 16) / 255)
+          a = hexToAlpha(hex[3] + hex[3])
         }
       } else {
         r = parseInt(hex.slice(0, 2), 16)
         g = parseInt(hex.slice(2, 4), 16)
         b = parseInt(hex.slice(4, 6), 16)
         if (hex.length === 8) {
-          a = fixFloat(parseInt(hex.slice(6, 8), 16) / 255)
+          a = hexToAlpha(hex.slice(6, 8))
         }
       }
       if (alpha != null) {
@@ -68,9 +66,14 @@ export function hexToRgba(value: string) {
             `[hexToRgba] color (${match}) has an alpha (${alpha}) above 100`,
           )
         }
-        a = fixFloat(percent / 100)
+        a = percent / 100
       }
       return `rgba(${r}, ${g}, ${b}, ${a})`
     },
   )
+}
+
+/** The alpha that two hex digits hold, rounded to 13 significant digits, such as 0.5019607843137 for 80 */
+function hexToAlpha(hex: string): number {
+  return Number((parseInt(hex, 16) / 255).toPrecision(13))
 }
