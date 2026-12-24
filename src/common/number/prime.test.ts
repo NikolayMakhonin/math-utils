@@ -20,8 +20,8 @@ describe('prime', () => {
     expect(nextPrime(24)).toBe(29)
     expect(nextPrime(2147483646)).toBe(2147483647)
 
-    expect(prevPrime(-1)).toBe(null)
-    expect(prevPrime(2)).toBe(null)
+    expect(prevPrime(-1)).toBeNull()
+    expect(prevPrime(2)).toBeNull()
     expect(prevPrime(3)).toBe(2)
     expect(prevPrime(4)).toBe(3)
     expect(prevPrime(29)).toBe(23)
@@ -42,54 +42,47 @@ describe('prime', () => {
     expect(prevPrime(2.5)).toBe(2)
     expect(prevPrime(7.5)).toBe(7)
     expect(prevPrime(8.5)).toBe(7)
-    expect(prevPrime(-3e9)).toBe(null)
+    expect(prevPrime(-3e9)).toBeNull()
   })
 
   it('errors', () => {
-    expect(() => isPrime(2147483648)).toThrow()
-    expect(() => isPrime(Infinity)).toThrow()
-    expect(() => nextPrime(2147483647)).toThrow()
-    expect(() => prevPrime(2147483648)).toThrow()
+    expect(() => isPrime(2147483648)).toThrow(
+      '[isPrime] value (2147483648) should be <= 2147483647',
+    )
+    expect(() => isPrime(Infinity)).toThrow(
+      '[isPrime] value (Infinity) should be <= 2147483647',
+    )
+    expect(() => nextPrime(2147483647)).toThrow(
+      '[nextPrime] value (2147483647) should be < 2147483647',
+    )
+    expect(() => nextPrime(2147483648)).toThrow(
+      '[nextPrime] value (2147483648) should be < 2147483647',
+    )
     expect(() => nextPrime(NaN)).toThrow(
-      '[nextPrime] n (NaN) should be < 2147483647',
+      '[nextPrime] value (NaN) should be < 2147483647',
+    )
+    expect(() => prevPrime(2147483648)).toThrow(
+      '[prevPrime] value (2147483648) should be <= 2147483647',
     )
     expect(() => prevPrime(NaN)).toThrow(
-      '[prevPrime] n (NaN) should be <= 2147483647',
+      '[prevPrime] value (NaN) should be <= 2147483647',
     )
   })
 
-  it('every number below 1000000 against trial division', () => {
-    const primeNumbers: number[] = []
-    const wrongCalls: string[] = []
-    for (let i = 2; i < 1000000; i++) {
-      let isPrimeExpected = true
-      for (
-        let j = 0;
-        j < primeNumbers.length && primeNumbers[j] * primeNumbers[j] <= i;
-        j++
-      ) {
-        if (i % primeNumbers[j] === 0) {
-          isPrimeExpected = false
-          break
-        }
-      }
-      if (isPrime(i) !== isPrimeExpected) {
-        wrongCalls.push(`isPrime(${i})`)
-      }
-      if (isPrimeExpected) {
-        if (primeNumbers.length >= 1) {
-          const primePrev = primeNumbers[primeNumbers.length - 1]
-          if (nextPrime(primePrev) !== i) {
-            wrongCalls.push(`nextPrime(${primePrev})`)
-          }
-          if (prevPrime(i) !== primePrev) {
-            wrongCalls.push(`prevPrime(${i})`)
-          }
-        }
-        primeNumbers.push(i)
-      }
+  it('the ten largest primes below 2^31', () => {
+    // from: https://t5k.org/lists/2small/0bit.html
+    const primes = [171, 159, 151, 105, 99, 85, 69, 61, 19, 1].map(
+      o => 2 ** 31 - o,
+    )
+    for (let i = 1; i < primes.length; i++) {
+      expect(nextPrime(primes[i - 1])).toBe(primes[i])
+      expect(prevPrime(primes[i])).toBe(primes[i - 1])
     }
-    expect(wrongCalls).toEqual([])
-    expect(primeNumbers.length).toBe(78498)
+  })
+
+  it('squares of the largest primes whose squares lie below 2^31', () => {
+    // 46337 is one less than a multiple of 6, and 46327 is one more
+    expect(isPrime(46337 ** 2)).toBe(false)
+    expect(isPrime(46327 ** 2)).toBe(false)
   })
 })

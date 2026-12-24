@@ -92,6 +92,6 @@ describe('deepCloneJsonLike', () => {
     expect(JSON.stringify(clone)).toBe('{"__proto__":{"isAdmin":true}}')
     checkNoSharedObjects(source, clone)
 
-    test(Object.assign(Object.create(null), { a: 1 }), '{"a":1}')
+    test({ __proto__: null, a: 1 }, '{"a":1}')
   })
 })

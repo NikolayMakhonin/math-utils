@@ -34,6 +34,14 @@ A value that is not entirely a number gives `null`. Version 5 read `10px` as 10 
 
 The numbers come in another order than in version 5, even for the same `count` and `startFrom`, and the default `count` is 1073741823 instead of 268435446. If you started a sequence with version 5 and saved its last number, do not continue it from there, because you can get numbers that it has already given.
 
+### `Random`
+
+`clone()` of a generator with a seed returns a copy that goes on from the same place: its next number is also the next number of the original. In version 5 the copy always started from the first number of the seed. If you clone a generator that has already given numbers, and you need them from the start, create a new one:
+
+```ts
+new Random(rnd.seed)
+```
+
 ### `minMax`
 
 It throws if `min` is greater than `max`. Version 5 returned `max`. For example, `minMax(index, 0, items.length - 1)` throws for an empty list, so check the list before the call.
@@ -138,7 +146,13 @@ If the signal of a call was aborted before the call, the call rejects with the r
 
 ### `exec`
 
-If the exit code is not 0, the message of the error is `[exec] command (...) exited with code 3`, followed by the output of the command. In version 5 it was `[exec][exit] code: 3`. If your code reads the exit code from the message, change that code.
+If the exit code is not 0, the message of the error is `[exec] command (...) exited with code 3`, followed by the output of the command. In version 5 it was `[exec][exit] code: 3`. The error is an `ExecError` now. If your code reads the exit code from the message, take it from the property `code` instead:
+
+```ts
+if (error instanceof ExecError && error.code === 3) {
+  // Your code for this exit code
+}
+```
 
 `exec` waits until the output of the command ends. Version 5 did not. If the command leaves a program running in the background, `exec` now waits for that program too. To prevent this, redirect the output of that program in the command, or, if you do not need the output of the command at all, pass `{ stdio: 'ignore' }`.
 

@@ -30,9 +30,8 @@ describe('writeFileThroughTmp', () => {
 
   it('a temporary file that cannot be deleted is reported by console.warn', async () => {
     const error = new Error('rename error')
-    const unlinkError = Object.assign(new Error('unlink error'), {
-      code: 'EPERM',
-    })
+    const unlinkError: NodeJS.ErrnoException = new Error('unlink error')
+    unlinkError.code = 'EPERM'
     vi.spyOn(fs.promises, 'rename').mockRejectedValue(error)
     vi.spyOn(fs.promises, 'unlink').mockRejectedValue(unlinkError)
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})

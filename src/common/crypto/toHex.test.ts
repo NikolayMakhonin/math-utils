@@ -3,11 +3,11 @@ import { toHex } from './toHex'
 
 describe('toHex', () => {
   function test(bytes: number[], expected: string) {
-    expect(toHex(new Uint8Array(bytes))).toBe(expected)
-    // The bytes as a platform without Uint8Array.toHex gives them
-    expect(
-      toHex(Object.assign(new Uint8Array(bytes), { toHex: undefined })),
-    ).toBe(expected)
+    const array = new Uint8Array(bytes)
+    expect(toHex(array)).toBe(expected)
+    // The same array as a platform without Uint8Array.toHex gives it
+    Object.defineProperty(array, 'toHex', { value: undefined })
+    expect(toHex(array)).toBe(expected)
   }
 
   it('base', () => {

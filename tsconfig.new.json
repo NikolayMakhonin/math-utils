@@ -71,6 +71,11 @@
     "./src/common/object/deepCloneJsonLike.*",
     "./src/node/process/exec.*",
     "./src/node/process/nodeBeep.*",
-    "./src/common/async/wait/waitMicrotasks.*"
+    "./src/common/async/wait/waitMicrotasks.*",
+    "./src/node/test/e2e/setPlaywrightPriorityLow.*",
+    "./src/common/number/prime.*",
+    "./src/common/random/Random.*",
+    "./src/common/async/priority/Priority.*",
+    "./src/common/object/deepEqualJsonLike.*"
   ]
 }

@@ -55,8 +55,7 @@ describe('getObjectsDiff', () => {
   })
 
   it('objects without prototype', () => {
-    const create = (value: number) =>
-      Object.assign(Object.create(null), { a: value })
+    const create = (value: number) => ({ __proto__: null, a: value })
     test(create(1), create(1), null)
     test(create(1), create(2), { a: diff(1, 2) })
     test({ a: 1 }, create(1), null)

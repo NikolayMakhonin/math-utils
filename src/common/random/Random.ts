@@ -1,68 +1,88 @@
 // noinspection PointlessBitwiseExpressionJS
-// | 0 and >>> 0 convert numbers to 32-bit integers here, which the inspection takes for no-ops
+// The operators | 0 and >>> 0 convert numbers to 32-bit integers here, which the inspection takes for no-ops
 
-// from here: https://stackoverflow.com/a/47593316/5221762
-/** @param seed - integer number; only its lowest 32 bits are used */
-function mulberry32(seed: number): () => number {
-  return function _mulberry32() {
-    seed = (seed + 0x6d2b79f5) | 0
-    let t = seed
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return (t ^ (t >>> 14)) / 4294967296 + 0.5
-  }
-}
+/* eslint-disable @typescript-eslint/no-magic-numbers -- The numbers below are those of the algorithm mulberry32, and 2 ** 32, the count of 32-bit integers */
 
-function randomWithoutSeed() {
-  return Math.random()
-}
-
+/** A random seed, an integer from 0 to 2^32 - 1 */
 export function getRandomSeed(): number {
-  // from: https://stackoverflow.com/a/47593316/5221762
   return (Math.random() * 2 ** 32) >>> 0
 }
 
-export function getRandomFunc(seed?: null | number) {
+/**
+ * Returns a function like Math.random, but a seed makes its numbers reproducible: the same seed always gives the same
+ * numbers in the same order. The seed must be an integer.
+ * Without a seed, the function gives the numbers of Math.random
+ */
+export function getRandomFunc(seed?: null | number): () => number {
   if (seed == null) {
+    // A function that calls next of a new Random would also give the numbers of Math.random, but its calls took up to
+    // 20% longer, and its creation together with its first call up to 99% longer
     return randomWithoutSeed
   }
-  if (!Number.isInteger(seed)) {
-    throw new Error(`[random][getRandomFunc] seed (${seed}) must be an integer`)
-  }
-  return mulberry32(seed)
+  const rnd = new Random(seed)
+  return () => rnd.next()
+}
+
+// Unlike Math.random itself, it follows a replacement of Math.random made later, such as the mock of a test
+function randomWithoutSeed(): number {
+  return Math.random()
 }
 
 /**
- * Generate random number in range [0..1) like Math.random() or other,
- * but can be pseudorandom with seed
+ * Like Math.random, but a seed makes its numbers reproducible: the same seed always gives the same numbers in the same
+ * order. The seed must be an integer.
+ * Without a seed, it gives the numbers of Math.random
  */
 export class Random {
   readonly #seed: number | null | undefined
-  readonly #rnd: () => number
+  #state: number
 
   constructor(seed?: null | number) {
+    if (seed != null && !Number.isInteger(seed)) {
+      throw new Error(`[random][Random] seed (${seed}) must be an integer`)
+    }
     this.#seed = seed
-    this.#rnd = getRandomFunc(seed)
+    // Without a seed, next does not use the state.
+    // When the state held null instead of 0, next took 9 to 14% longer with a seed
+    this.#state = seed ?? 0
   }
 
   get seed(): number | null | undefined {
     return this.#seed
   }
 
+  /** Like next, but gives a seed, an integer from 0 to 2^32 - 1 */
   nextSeed(): number {
-    // from: https://stackoverflow.com/a/47593316/5221762
     return (this.next() * 2 ** 32) >>> 0
   }
 
+  /**
+   * A new Random with a seed of nextSeed. Taking numbers from one of the two never changes the numbers that the other
+   * one gives
+   */
   nextRandom(): Random {
     return new Random(this.nextSeed())
   }
 
+  /** The next random number, from 0 to 1 (exclusive) */
   next(): number {
-    return this.#rnd()
+    if (this.#seed == null) {
+      return Math.random()
+    }
+    // The algorithm mulberry32
+    // from: https://stackoverflow.com/a/47593316/5221762
+    const state = (this.#state + 0x6d2b79f5) | 0
+    this.#state = state
+    let value = Math.imul(state ^ (state >>> 15), state | 1)
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61)
+    // A signed 32-bit integer divided by 2 ** 32 lies from -0.5 to 0.5 (exclusive)
+    return (value ^ (value >>> 14)) / 2 ** 32 + 0.5
   }
 
+  /** An independent copy that goes on from the same place: with a seed, both give the same numbers from now on */
   clone(): Random {
-    return new Random(this.#seed)
+    const clone = new Random(this.#seed)
+    clone.#state = this.#state
+    return clone
   }
 }

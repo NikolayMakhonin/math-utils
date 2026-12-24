@@ -102,9 +102,9 @@ describe('walkPaths', () => {
       }
       return stat
     })
-    vi.spyOn(fs.promises, 'readdir').mockRejectedValue(
-      Object.assign(new Error('[test] access denied'), { code: 'EACCES' }),
-    )
+    const error: NodeJS.ErrnoException = new Error('[test] access denied')
+    error.code = 'EACCES'
+    vi.spyOn(fs.promises, 'readdir').mockRejectedValue(error)
     const result = await walkPaths({
       paths: [dirPath],
       handleError: err => err.code === 'EACCES',

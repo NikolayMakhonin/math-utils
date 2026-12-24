@@ -8,7 +8,7 @@ describe('isPlainObject', () => {
 
   it('base', () => {
     test({}, true)
-    test(Object.create(null), true)
+    test({ __proto__: null }, true)
     // Own keys __proto__ and constructor, which a check that reads these properties would misread
     test(JSON.parse('{"__proto__": {"a": 1}}'), true)
     test({ constructor: Array }, true)

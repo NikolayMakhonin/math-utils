@@ -33,7 +33,7 @@ describe('isPlainObject perf', () => {
         // An object and an array as the JSON helpers of the library get them
         createRepeatedCall(JSON.parse('{"a": 1}')),
         createRepeatedCall(JSON.parse('[1]')),
-        createRepeatedCall(Object.create(null)),
+        createRepeatedCall({ __proto__: null }),
         createRepeatedCall(new Item()),
       ],
     })
@@ -42,7 +42,7 @@ describe('isPlainObject perf', () => {
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
     // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [486 +/- 67, 639 +/- 77, 720 +/- 77, 5139 +/- 456, 5058 +/- 456, 5076 +/- 419, 5058 +/- 456]
+    // [405 +/- 0, 567 +/- 0, 621 +/- 0, 4617 +/- 0, 4536 +/- 0, 4563 +/- 67, 4536 +/- 67]
     // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
     // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })

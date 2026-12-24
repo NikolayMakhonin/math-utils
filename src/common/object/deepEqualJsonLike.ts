@@ -2,85 +2,71 @@ import { isPlainObject } from './isPlainObject'
 import { checkJsonLike } from './checkJsonLike'
 
 /**
- * Most fast and very optimized deep equal simple json like objects.
- * null equals undefined, and a property with a null or undefined value equals an absent property.
- * Throws for a value that JSON cannot hold exactly, such as an object of a class, a function,
- * or NaN, when it compares that value with a value that is not identical (===) to it.
- * So that a comparison of equal values runs no check, it checks no other value.
- * Such a value identical to the value at the same place of the other argument counts as equal,
- * and one that the comparison does not reach, because it stops at the first difference,
- * gives no error
+ * Whether two values of JSON data are deeply equal, where null, undefined, and an absent property count as equal.
+ * Throws when it compares a value that JSON cannot hold exactly, such as an object of a class, a function, or NaN,
+ * with a value that is not identical (===) to it. The comparison ends at the first difference and gives no error for
+ * such a value that comes later
  */
-export function deepEqualJsonLike(a: any, b: any): boolean {
-  // Handle identity comparison and null/undefined cases
-  if (a === b) {
+export function deepEqualJsonLike(a: unknown, b: unknown): boolean {
+  if (a === b || (a == null && b == null)) {
     return true
   }
-  if (a == null) {
-    if (b == null) {
-      return true
-    }
-    checkJsonLike(b, 'deepEqualJsonLike')
-    return false
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return deepEqualArrays(a, b)
   }
-  if (b == null) {
-    checkJsonLike(a, 'deepEqualJsonLike')
-    return false
-  }
-
-  if (Array.isArray(a)) {
-    if (!Array.isArray(b)) {
-      checkJsonLike(b, 'deepEqualJsonLike')
-      return false
-    }
-
-    const length = a.length
-    if (length !== b.length) {
-      return false
-    }
-
-    for (let i = 0; i < length; i++) {
-      if (!deepEqualJsonLike(a[i], b[i])) {
-        return false
-      }
-    }
-
-    return true
-  }
-
-  if (isPlainObject(a)) {
-    if (!isPlainObject(b)) {
-      checkJsonLike(b, 'deepEqualJsonLike')
-      return false
-    }
-
-    for (const key in a) {
-      if (Object.prototype.hasOwnProperty.call(a, key)) {
-        if (
-          !deepEqualJsonLike(
-            a[key],
-            Object.prototype.hasOwnProperty.call(b, key) ? b[key] : null,
-          )
-        ) {
-          return false
-        }
-      }
-    }
-    for (const key in b) {
-      if (Object.prototype.hasOwnProperty.call(b, key)) {
-        if (
-          !Object.prototype.hasOwnProperty.call(a, key) &&
-          !deepEqualJsonLike(b[key], null)
-        ) {
-          return false
-        }
-      }
-    }
-
-    return true
+  if (isPlainObject(a) && isPlainObject(b)) {
+    return deepEqualObjects(a, b)
   }
 
   checkJsonLike(a, 'deepEqualJsonLike')
   checkJsonLike(b, 'deepEqualJsonLike')
   return false
+}
+
+function deepEqualArrays(a: unknown[], b: unknown[]): boolean {
+  const { length } = a
+  if (length !== b.length) {
+    return false
+  }
+
+  for (let i = 0; i < length; i++) {
+    const itemA = a[i]
+    const itemB = b[i]
+    // The check of identity repeats the first one of deepEqualJsonLike, because without it here equal arrays of
+    // 8 numbers took 21 to 70% longer
+    if (itemA !== itemB && !deepEqualJsonLike(itemA, itemB)) {
+      return false
+    }
+  }
+
+  return true
+}
+
+function deepEqualObjects(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): boolean {
+  for (const key in a) {
+    if (
+      Object.prototype.hasOwnProperty.call(a, key) &&
+      !deepEqualJsonLike(
+        a[key],
+        Object.prototype.hasOwnProperty.call(b, key) ? b[key] : null,
+      )
+    ) {
+      return false
+    }
+  }
+
+  for (const key in b) {
+    if (
+      !Object.prototype.hasOwnProperty.call(a, key) &&
+      Object.prototype.hasOwnProperty.call(b, key) &&
+      !deepEqualJsonLike(null, b[key])
+    ) {
+      return false
+    }
+  }
+
+  return true
 }

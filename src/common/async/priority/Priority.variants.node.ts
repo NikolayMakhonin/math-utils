@@ -1,146 +1,70 @@
-import { describe, it, assert } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { type Priority, priorityCompare, priorityCreate } from './Priority'
 import { createTestVariants } from '@flemist/test-variants'
 
-describe('priority > Priority', { timeout: 120_000 }, function () {
-  function orderToString(order: number | null) {
-    return order == null ? '50' : (order + 50).toString(10).padStart(2, '0')
-  }
-
-  function createTestPriorityStr(
-    index: number,
-    order1: number | null,
-    order2: number | null,
-    order3: number | null,
-    order4: number | null,
-  ) {
-    let str = orderToString(index >= 1 ? order1 : null)
-    str += '-' + orderToString(index >= 2 ? order2 : null)
-    str += '-' + orderToString(index >= 3 ? order3 : null)
-    str += '-' + orderToString(index >= 4 ? order4 : null)
-    return str
-  }
-
-  function createTestPriority(
-    index: number,
-    order1: number | null,
-    order2: number | null,
-    order3: number | null,
-    order4: number | null,
-  ) {
-    let result: Priority | null = null
-    let priority: Priority | null = null
-    if (order1 != null) {
-      priority = priorityCreate(order1)
-      if (index >= 1) {
-        result = priority
-      }
-    }
-    if (order2 != null) {
-      priority = priorityCreate(order2, priority)
-      if (index >= 2) {
-        result = priority
-      }
-    }
-    if (order3 != null) {
-      priority = priorityCreate(order3, priority)
-      if (index >= 3) {
-        result = priority
-      }
-    }
-    if (order4 != null) {
-      priority = priorityCreate(order4, priority)
-      if (index >= 4) {
-        result = priority
-      }
-    }
-
-    return result
+describe('priorityCompare', () => {
+  type Args = {
+    partsA: number[]
+    partsB: number[]
+    /** The count of the first parts that both priorities hold as one object */
+    sharedPartsCount: number
   }
 
   const testVariants = createTestVariants(
-    ({
-      index1,
-      order1_1,
-      order1_2,
-      order1_3,
-      order1_4,
-
-      index2,
-      order2_1,
-      order2_2,
-      order2_3,
-      order2_4,
-    }: {
-      index1: number
-      order1_1: number | null
-      order1_2: number | null
-      order1_3: number | null
-      order1_4: number | null
-
-      index2: number
-      order2_1: number | null
-      order2_2: number | null
-      order2_3: number | null
-      order2_4: number | null
-    }) => {
-      const priority1Str = createTestPriorityStr(
-        index1,
-        order1_1,
-        order1_2,
-        order1_3,
-        order1_4,
+    ({ partsA, partsB, sharedPartsCount }: Args) => {
+      const shared = createPriority(partsA.slice(0, sharedPartsCount), null)
+      const a = createPriority(partsA.slice(sharedPartsCount), shared)
+      const b = createPriority(partsB.slice(sharedPartsCount), shared)
+      expect(priorityCompare(a, b)).toBe(
+        Math.sign(partsToNumber(partsA) - partsToNumber(partsB)),
       )
-      const priority2Str = createTestPriorityStr(
-        index2,
-        order2_1,
-        order2_2,
-        order2_3,
-        order2_4,
-      )
-
-      const priority1 = createTestPriority(
-        index1,
-        order1_1,
-        order1_2,
-        order1_3,
-        order1_4,
-      )
-      const priority2 = createTestPriority(
-        index2,
-        order2_1,
-        order2_2,
-        order2_3,
-        order2_4,
-      )
-
-      const expected =
-        priority1Str === priority2Str ? 0 : priority1Str > priority2Str ? 1 : -1
-      const actual = priorityCompare(priority1, priority2)
-
-      assert.strictEqual(actual, expected, priority1Str + ', ' + priority2Str)
     },
   )
 
-  it('variants', async function () {
-    await testVariants({
-      index1: [4, 3, 2, 1],
-      order1_1: [null, 0, 1, -1],
-      order1_2: ({ order1_1 }) =>
-        order1_1 == null ? [null] : [null, 0, 1, -1],
-      order1_3: ({ order1_2 }) =>
-        order1_2 == null ? [null] : [null, 0, 1, -1],
-      order1_4: ({ order1_3 }) =>
-        order1_3 == null ? [null] : [null, 0, 1, -1],
-
-      index2: [4, 3, 2, 1],
-      order2_1: [null, 0, 1, -1],
-      order2_2: ({ order2_1 }) =>
-        order2_1 == null ? [null] : [null, 0, 1, -1],
-      order2_3: ({ order2_2 }) =>
-        order2_2 == null ? [null] : [null, 0, 1, -1],
-      order2_4: ({ order2_3 }) =>
-        order2_3 == null ? [null] : [null, 0, 1, -1],
+  it('orders every pair of priorities of up to 4 parts, also with common parents', async () => {
+    const partsLists = createPartsLists(4)
+    const { iterations } = await testVariants({
+      partsA: partsLists,
+      partsB: partsLists,
+      sharedPartsCount: getSharedPartsCounts,
     })()
+    // The 121 lists make 121 x 121 = 14641 pairs, and a pair runs once more for
+    // every count of first parts that it can share, 6834 more runs in all
+    expect(iterations).toBe(21475)
   })
+
+  function createPriority(parts: number[], parent: Priority | null) {
+    return parts.reduce(
+      (priority, part) => priorityCreate(part, priority),
+      parent,
+    )
+  }
+
+  // The parts as the digits of a decimal number of 4 digits, where a missing
+  // digit is 0, such as 1000 - 100 for the parts 1 and -1. A digit outweighs all
+  // the digits after it, as a part does in a priority, so the numbers have the
+  // order of the priorities
+  function partsToNumber(parts: number[]) {
+    return parts.reduce((sum, part, i) => sum + part * 10 ** (3 - i), 0)
+  }
+
+  // All lists of up to countMax parts from -1, 0, and 1: the empty list, and
+  // each part before each list of up to countMax - 1 parts
+  function createPartsLists(countMax: number): number[][] {
+    if (countMax === 0) {
+      return [[]]
+    }
+    const lists = createPartsLists(countMax - 1)
+    return [[], ...[-1, 0, 1].flatMap(part => lists.map(o => [part, ...o]))]
+  }
+
+  // Two priorities can hold their first parts as one object only when these
+  // parts are equal
+  function getSharedPartsCounts({ partsA, partsB }: Args) {
+    const counts = [0]
+    for (let i = 0; i < partsA.length && partsA[i] === partsB[i]; i++) {
+      counts.push(i + 1)
+    }
+    return counts
+  }
 })

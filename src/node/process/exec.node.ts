@@ -1,9 +1,9 @@
 import { spawn, type ChildProcess } from 'child_process'
 import { EventEmitter } from 'events'
-import { PassThrough } from 'stream'
+import { Readable } from 'stream'
 import { describe, it, expect, vi } from 'vitest'
 import { calcMinifiedSize } from 'src/node/test/size/calcMinifiedSize'
-import { exec } from './exec'
+import { exec, ExecError } from './exec'
 
 // With spy, the functions of the module work as before, and a test can replace a call of one of them
 vi.mock('child_process', { spy: true })
@@ -48,11 +48,18 @@ describe('exec', () => {
     expect(output).toBe('')
   })
 
-  it('rejects with the command, the exit code, the stdout, and the stderr of a failed command', async () => {
+  it('rejects with an ExecError that holds the command, the exit code, the stdout, and the stderr of a failed command', async () => {
     const command = `node -e "process.stdout.write('stdout text'); process.stderr.write('stderr text'); process.exit(3)"`
-    await expect(exec(command)).rejects.toThrow(
-      `[exec] command (${command}) exited with code 3\nstdout:\nstdout text\n\nstderr:\nstderr text\n`,
-    )
+    const promise = exec(command)
+    await expect(promise).rejects.toBeInstanceOf(ExecError)
+    await expect(promise).rejects.toMatchObject({
+      name: 'ExecError',
+      message: `[exec] command (${command}) exited with code 3\nstdout:\nstdout text\n\nstderr:\nstderr text\n`,
+      code: 3,
+      signal: null,
+      stdout: 'stdout text',
+      stderr: 'stderr text',
+    })
   })
 
   it('decodes a character whose bytes come in two chunks', async () => {
@@ -62,9 +69,11 @@ describe('exec', () => {
 
   it('rejects after the timeout without waiting for the program that the shell has started', async () => {
     const command = `node -e "setTimeout(() => process.stdout.write('end'), 3000)"`
-    await expect(exec(command, { timeout: 500 })).rejects.toThrow(
-      `[exec] command (${command}) exited with signal SIGTERM\nstdout:\n\n\nstderr:\n\n`,
-    )
+    await expect(exec(command, { timeout: 500 })).rejects.toMatchObject({
+      message: `[exec] command (${command}) exited with signal SIGTERM\nstdout:\n\n\nstderr:\n\n`,
+      code: null,
+      signal: 'SIGTERM',
+    })
   })
 
   it('rejects after the timeout also when the option stdio ignores the output', async () => {
@@ -82,18 +91,17 @@ describe('exec', () => {
       exitCode: number | null,
       signalCode: NodeJS.Signals | null,
     ) {
-      const child = Object.assign(new EventEmitter() as ChildProcess, {
-        stdout: new PassThrough(),
-        stderr: new PassThrough(),
-        killed,
-        signalCode,
-      })
-      vi.mocked(spawn).mockReturnValueOnce(child)
+      class ChildProcessMock extends EventEmitter {
+        readonly stdout = Readable.from(['last stdout'])
+        readonly stderr = Readable.from(['last stderr'])
+        readonly killed = killed
+        readonly signalCode = signalCode
+      }
+      const child = new ChildProcessMock()
+      vi.mocked(spawn).mockReturnValueOnce(child as ChildProcess)
       const promise = exec('node')
       child.emit('exit', exitCode, signalCode)
-      child.stdout.end('last stdout')
-      child.stderr.end('last stderr')
-      // The data passes the streams asynchronously
+      // The streams give their text asynchronously, so it comes after the exit
       await new Promise(resolve => {
         setTimeout(resolve)
       })
@@ -120,6 +128,6 @@ describe('exec', () => {
   it('size', async () => {
     expect(
       await calcMinifiedSize([new URL('./exec.ts', import.meta.url)]),
-    ).toBeLessThanOrEqual(556)
+    ).toBeLessThanOrEqual(741)
   })
 })

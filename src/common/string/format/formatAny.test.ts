@@ -239,8 +239,10 @@ describe('formatAny', () => {
       `{x: {c: 1}, y: #${sharedId} {b: 1}, z: #${sharedId}}`,
     )
 
-    const objNullPrototype = Object.create(null)
-    objNullPrototype.a = 'x'
+    const objNullPrototype: Record<string, unknown> = {
+      __proto__: null,
+      a: 'x',
+    }
     objNullPrototype.self = objNullPrototype
     const objNullPrototypeId = getObjectId(objNullPrototype)
     test(
@@ -248,9 +250,7 @@ describe('formatAny', () => {
       `#${objNullPrototypeId} {a: "x", self: #${objNullPrototypeId}}`,
     )
 
-    const nested = Object.create(null)
-    nested.child = Object.create(null)
-    nested.child.value = 1
+    const nested = { __proto__: null, child: { __proto__: null, value: 1 } }
     test(nested, '{child: Object}', { maxDepth: 1 })
 
     // The first occurrence of shared is cut by maxDepth. It must show the id too
@@ -277,7 +277,7 @@ describe('formatAny', () => {
     test(new Item(), 'Item', options)
     test([new Item()], '[Item]', options)
     test({ constructor: 'x' }, '{constructor: "x"}', options)
-    test(Object.create(Object.create(null)), 'Object', options)
+    test(Object.create({ __proto__: null }), 'Object', options)
   })
 
   it('dontExpandFunctions', () => {

@@ -80,8 +80,8 @@ describe('compareJsonLike', () => {
       -1,
     )
     test(JSON.parse('{"__proto__": {"a": 1}}'), {}, 1)
-    test(Object.create(null), {}, 0)
-    test(Object.assign(Object.create(null), { a: 1 }), { a: 1 }, 0)
+    test({ __proto__: null }, {}, 0)
+    test({ __proto__: null, a: 1 }, { a: 1 }, 0)
   })
 
   it('a value outside JSON identical to its counterpart compares as 0', () => {

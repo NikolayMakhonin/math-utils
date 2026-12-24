@@ -22,6 +22,8 @@ describe('isPromiseLike perf', () => {
   }
 
   it('isPromiseLike on undefined, a number, a string, an object, a promise, a function, and a function with a then method', () => {
+    function funcWithThen() {}
+    funcWithThen.then = () => {}
     const result = calcPerformance({
       time: 5000,
       timeGc: 1000,
@@ -33,7 +35,7 @@ describe('isPromiseLike perf', () => {
         createRepeatedCall({}),
         createRepeatedCall(Promise.resolve()),
         createRepeatedCall(() => {}),
-        createRepeatedCall(Object.assign(() => {}, { then() {} })),
+        createRepeatedCall(funcWithThen),
       ],
     })
     console.log(
@@ -41,7 +43,7 @@ describe('isPromiseLike perf', () => {
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
     // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [243 +/- 0, 504 +/- 39, 504 +/- 39, 837 +/- 0, 594 +/- 0, 837 +/- 0, 756 +/- 0]
+    // [243 +/- 0, 450 +/- 39, 450 +/- 39, 783 +/- 0, 540 +/- 0, 783 +/- 0, 702 +/- 0]
     // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
     // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })

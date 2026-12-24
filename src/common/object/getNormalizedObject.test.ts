@@ -123,6 +123,6 @@ describe('getNormalizedObject', () => {
     expect(result.b).toBeUndefined()
     expect(JSON.stringify(result)).toBe('{"constructor":2,"__proto__":{"b":1}}')
 
-    test(Object.assign(Object.create(null), { b: 1, a: 2 }), '{"b":1,"a":2}')
+    test({ __proto__: null, b: 1, a: 2 }, '{"b":1,"a":2}')
   })
 })

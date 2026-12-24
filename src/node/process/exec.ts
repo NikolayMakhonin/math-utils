@@ -4,8 +4,7 @@ import { spawn, type SpawnOptions } from 'child_process'
  * Like the promise form of exec of child_process, but resolves with the stdout alone, decoded as UTF-8, and takes
  * the options of spawn, with shell on by default. The output has no size limit, unlike maxBuffer of exec.
  * The command gets an empty stdin, unless the option stdio sets another one.
- * For an exit code other than 0, or an end by a signal, it rejects with an error whose message holds the command,
- * the code or the signal, the stdout, and the stderr.
+ * For an exit code other than 0, or an end by a signal, it rejects with an ExecError.
  * A kill by the options timeout and signal ends the shell alone, so a program that it has started can run on
  */
 export function exec(command: string, options?: null | SpawnOptions) {
@@ -48,12 +47,38 @@ export function exec(command: string, options?: null | SpawnOptions) {
         resolve(stdout)
         return
       }
-      const end = code == null ? `signal ${signal}` : `code ${code}`
-      reject(
-        new Error(
-          `[exec] command (${command}) exited with ${end}\nstdout:\n${stdout}\n\nstderr:\n${stderr}\n`,
-        ),
-      )
+      reject(new ExecError(command, code, signal, stdout, stderr))
     })
   })
+}
+
+/**
+ * The error of exec for a command that ended with an exit code other than 0 or by a signal.
+ * Its message holds the command, the code or the signal, the stdout, and the stderr
+ */
+export class ExecError extends Error {
+  /** The exit code, or null when a signal ended the command */
+  readonly code: number | null
+  /** The signal that ended the command, or null when it ended with an exit code */
+  readonly signal: NodeJS.Signals | null
+  readonly stdout: string
+  readonly stderr: string
+
+  constructor(
+    command: string,
+    code: number | null,
+    signal: NodeJS.Signals | null,
+    stdout: string,
+    stderr: string,
+  ) {
+    const exitStatus = code == null ? `signal ${signal}` : `code ${code}`
+    super(
+      `[exec] command (${command}) exited with ${exitStatus}\nstdout:\n${stdout}\n\nstderr:\n${stderr}\n`,
+    )
+    this.name = 'ExecError'
+    this.code = code
+    this.signal = signal
+    this.stdout = stdout
+    this.stderr = stderr
+  }
 }

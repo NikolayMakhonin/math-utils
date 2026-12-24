@@ -24,7 +24,7 @@ describe('checkJsonLike', () => {
     test('text', null)
     test([], null)
     test({}, null)
-    test(Object.create(null), null)
+    test({ __proto__: null }, null)
     // The items of an array or an object stay unchecked
     test([new Date(0), NaN], null)
     test({ value: new Map() }, null)
@@ -37,10 +37,9 @@ describe('checkJsonLike', () => {
     test(new Date(0), 'an object of class Date')
     test(new Map(), 'an object of class Map')
     // An own property named constructor leaves the name of the class
-    test(
-      Object.assign(new Date(0), { constructor: Map }),
-      'an object of class Date',
-    )
+    const date = new Date(0)
+    date.constructor = Map
+    test(date, 'an object of class Date')
     test(
       new (class {
         value = 1

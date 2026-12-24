@@ -55,6 +55,11 @@ const FILES = [
   'src/node/process/exec.*',
   'src/node/process/nodeBeep.*',
   'src/common/async/wait/waitMicrotasks.*',
+  'src/node/test/e2e/setPlaywrightPriorityLow.*',
+  'src/common/number/prime.*',
+  'src/common/random/Random.*',
+  'src/common/async/priority/Priority.*',
+  'src/common/object/deepEqualJsonLike.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [
@@ -85,7 +90,9 @@ export default FILES.length === 0
         rules: {
           ...allSonarRules(),
 
-          // Set to enforce the code rules of the project
+          // Set to enforce the rules of the project: id-length those of names in
+          // ai/project/base/docs/rules/common/naming.md, the others those of code in
+          // ai/project/base/docs/rules/code/TypeScript/rules/lib.md
           'func-style': ['warn', 'declaration'],
           'id-length': [
             'warn',
@@ -95,6 +102,15 @@ export default FILES.length === 0
             },
           ],
           eqeqeq: ['warn', 'always', { null: 'ignore' }],
+          'no-restricted-properties': [
+            'warn',
+            {
+              object: 'Object',
+              property: 'assign',
+              message:
+                'Use the spread or assignments. TypeScript does not check the properties that Object.assign writes',
+            },
+          ],
 
           // Configured so that they allow what the code rules of the project allow
           camelcase: ['warn', { properties: 'never' }],
@@ -215,6 +231,10 @@ export default FILES.length === 0
           // Off because a getter of a literal lives once in the prototype, while a readonly field takes memory in every
           // object, so the choice depends on how many objects a class makes, which the rule cannot see
           '@typescript-eslint/class-literal-property-style': 'off',
+
+          // Off because the code rejects NaN together with a number outside a bound by a negated comparison, such as
+          // !(value <= MAX_NUMBER), while the form that the rule asks for, value > MAX_NUMBER, lets NaN pass
+          'sonarjs/no-inverted-boolean-check': 'off',
 
           // Off because other rules of this config report the same: camelcase, max-lines,
           // max-lines-per-function, no-deprecated, prefer-regexp-exec, prettier

@@ -8,6 +8,7 @@
 export class Priority {
   readonly order: number
   readonly parent: Priority | null
+
   constructor(order: number, parent?: null | Priority) {
     if (Number.isNaN(order)) {
       throw new Error('[Priority][constructor] order should not be NaN')
@@ -16,21 +17,22 @@ export class Priority {
     this.parent = parent ?? null
   }
 
-  #branch: number[] | null = null
+  /** The parts from the last to the first, in a new array at every read */
   get branch(): number[] {
-    if (!this.#branch) {
-      const branch = [this.order]
-      let parent = this.parent
-      while (parent != null) {
-        branch.push(parent.order)
-        parent = parent.parent
-      }
-      this.#branch = branch
+    const branch = [this.order]
+    let { parent } = this
+    while (parent != null) {
+      branch.push(parent.order)
+      parent = parent.parent
     }
-    return this.#branch
+    return branch
   }
 }
 
+/**
+ * Like new Priority(order, parent), but an order of null or undefined adds no
+ * part, so the result is the parent itself, or null without a parent
+ */
 export function priorityCreate(
   order: number,
   parent?: null | Priority,
@@ -48,31 +50,50 @@ export function priorityCreate(
   parent?: null | Priority,
 ): Priority | null {
   if (order == null) {
-    if (parent == null) {
-      return null
-    }
-    return parent
+    return parent ?? null
   }
   return new Priority(order, parent)
 }
 
+/**
+ * The order of priorities, as a comparator for Array.prototype.sort.
+ * Null and undefined count as a priority of 0
+ */
 export function priorityCompare(
-  o1: Priority | null | undefined,
-  o2: Priority | null | undefined,
+  a: Priority | null | undefined,
+  b: Priority | null | undefined,
 ): number {
-  const b1 = o1?.branch
-  const b2 = o2?.branch
-  const len1 = b1?.length ?? 0
-  const len2 = b2?.length ?? 0
-  const len = len1 > len2 ? len1 : len2
-
-  for (let i = 0; i < len; i++) {
-    const order1 = i >= len1 ? 0 : b1![len1 - 1 - i]
-    const order2 = i >= len2 ? 0 : b2![len2 - 1 - i]
-    if (order1 !== order2) {
-      return order1 > order2 ? 1 : -1
+  // The parts of a and b that are not compared yet
+  let restA = a ?? null
+  let restB = b ?? null
+  let result = 0
+  // The loop can go only from a priority to its parent, so from the last part to
+  // the first, and a part that differs replaces the result of the parts after it.
+  // The loop ends when both have no parts left, or earlier at a parent that both
+  // hold as one object, because the parts that are left are the same then
+  while (restA !== restB) {
+    if (restA == null || restB == null) {
+      // One of them has fewer parts. It gets the missing ones as zeros, because a
+      // missing part counts as 0, and the comparison starts again
+      return priorityCompare(addZeros(a, restB), addZeros(b, restA))
     }
+    if (restA.order !== restB.order) {
+      result = restA.order > restB.order ? 1 : -1
+    }
+    restA = restA.parent
+    restB = restB.parent
   }
+  return result
+}
 
-  return 0
+// The priority with a last part of 0 added for every part of missingParts
+function addZeros(
+  priority: Priority | null | undefined,
+  missingParts: Priority | null,
+): Priority | null | undefined {
+  let result = priority
+  for (let rest = missingParts; rest != null; rest = rest.parent) {
+    result = new Priority(0, result)
+  }
+  return result
 }

@@ -18,15 +18,12 @@ describe('isPromiseLike', () => {
     test({ then: 1 }, false)
     test({ then() {} }, true)
     test(Promise.resolve(), true)
-    test(() => {}, false)
-    test(
-      Object.assign(() => {}, { then: 1 }),
-      false,
-    )
-    test(
-      Object.assign(() => {}, { then() {} }),
-      true,
-    )
+    function func() {}
+    test(func, false)
+    func.then = 1
+    test(func, false)
+    func.then = () => {}
+    test(func, true)
   })
 
   it('a primitive is no thenable also when its prototype has a then method, as for await', () => {
