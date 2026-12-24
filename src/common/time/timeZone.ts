@@ -1,83 +1,100 @@
-/** Default time zone is Local */
+/**
+ * Returns the date at which the clocks of timeZoneFrom show the time that the clocks of timeZoneTo show at date.
+ * So the local getters of the result give the time of timeZoneTo when timeZoneFrom is not set, and its UTC getters give
+ * it when timeZoneFrom is 'UTC'. A time zone is a name such as 'Asia/Tokyo', and the default is the local time zone.
+ * When the clocks of timeZoneFrom go forward, they skip some times. Such a time comes out earlier or later by as much
+ * as they skip.
+ * Returns an invalid date for an invalid date and for a result out of the range of Date. Throws for an unknown time
+ * zone
+ */
 export function convertTimeZone(
   date: Date,
   timeZoneFrom?: null | string,
   timeZoneTo?: null | string,
 ): Date {
-  const time = date.getTime()
-  // An invalid date converts to an invalid date,
-  // because Intl.DateTimeFormat throws for it
-  if (Number.isNaN(time)) {
-    return new Date(NaN)
+  // The UTC clocks show at dateTo what the clocks of timeZoneTo show at date
+  const dateTo = date.getTime() + getTimeZoneOffset(date, timeZoneTo)
+  const offset = getTimeZoneOffset(date, timeZoneFrom)
+  const result = new Date(dateTo - offset)
+  const offsetResult = getTimeZoneOffset(result, timeZoneFrom)
+  // The clocks of timeZoneFrom change between date and result, so its offset at result is the right one
+  if (offsetResult !== offset) {
+    result.setTime(dateTo - offsetResult)
   }
-  return new Date(
-    time +
-      getTimeZoneOffset(date, timeZoneTo) -
-      getTimeZoneOffset(date, timeZoneFrom),
-  )
+  return result
 }
 
-/**
- * Milliseconds to add to UTC time to get the wall-clock time of the time zone at the date
- * Default time zone is Local
- */
+// How far the clocks of timeZone are ahead of the UTC clocks at date, in milliseconds. It is NaN for an invalid date
 function getTimeZoneOffset(
   date: Date,
   timeZone: null | undefined | string,
 ): number {
-  // Shortcut for UTC: its offset is always 0.
-  // The formatToParts call below is by far the slowest part of this function
+  // UTC needs no formatting, which is by far the slowest part of this function
   if (timeZone === 'UTC') {
     return 0
+  }
+  if (timeZone == null) {
+    return calcOffset(
+      date,
+      date.getDate(),
+      date.getHours(),
+      date.getMinutes(),
+      date.getSeconds(),
+    )
+  }
+  // Intl.DateTimeFormat throws for an invalid date
+  if (Number.isNaN(date.getTime())) {
+    return NaN
   }
   let day = 0
   let hours = 0
   let minutes = 0
   let seconds = 0
-  if (timeZone == null) {
-    day = date.getDate()
-    hours = date.getHours()
-    minutes = date.getMinutes()
-    seconds = date.getSeconds()
-  } else {
-    const parts = getDateTimeFormat(timeZone).formatToParts(date)
-    for (let i = 0, len = parts.length; i < len; i++) {
-      const part = parts[i]
-      switch (part.type) {
-        case 'day':
-          day = +part.value
-          break
-        case 'hour':
-          hours = +part.value
-          break
-        case 'minute':
-          minutes = +part.value
-          break
-        case 'second':
-          seconds = +part.value
-          break
-      }
+  const parts = getDateTimeFormat(timeZone).formatToParts(date)
+  for (let i = 0, len = parts.length; i < len; i++) {
+    const { type, value } = parts[i]
+    if (type === 'day') {
+      day = Number(value)
+    } else if (type === 'hour') {
+      hours = Number(value)
+    } else if (type === 'minute') {
+      minutes = Number(value)
+    } else if (type === 'second') {
+      seconds = Number(value)
     }
   }
-  let offset =
-    (hours - date.getUTCHours()) * 3600 +
-    (minutes - date.getUTCMinutes()) * 60 +
-    seconds -
-    date.getUTCSeconds()
-  // The offset is below one day, so a different day of month means the next or the previous day
-  if (day !== date.getUTCDate()) {
-    offset += offset < 0 ? 86400 : -86400
-  }
-  return offset * 1000
+  return calcOffset(date, day, hours, minutes, seconds)
 }
 
+// The offset of the clocks that show at date the given day of the month, hours, minutes, and seconds
+function calcOffset(
+  date: Date,
+  day: number,
+  hours: number,
+  minutes: number,
+  seconds: number,
+): number {
+  const offset =
+    (hours - date.getUTCHours()) * HOUR +
+    (minutes - date.getUTCMinutes()) * MINUTE +
+    (seconds - date.getUTCSeconds()) * SECOND
+  if (day === date.getUTCDate()) {
+    return offset
+  }
+  // An offset is shorter than a day, so another day of the month is the next or the previous day
+  return offset < 0 ? offset + DAY : offset - DAY
+}
+
+// Durations in milliseconds
+const SECOND = 1000
+const MINUTE = 60000
+const HOUR = 3600000
+const DAY = 86400000
+
 // Creating Intl.DateTimeFormat is expensive, so one instance per time zone is reused
-let dateTimeFormats: Map<string, Intl.DateTimeFormat> | null = null
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
 
 function getDateTimeFormat(timeZone: string): Intl.DateTimeFormat {
-  if (dateTimeFormats == null) {
-    dateTimeFormats = new Map()
-  }
   let dateTimeFormat = dateTimeFormats.get(timeZone)
   if (dateTimeFormat == null) {
     dateTimeFormat = new Intl.DateTimeFormat('en-US', {

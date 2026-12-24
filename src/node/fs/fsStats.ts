@@ -1,10 +1,8 @@
 import * as fs from 'fs'
 
 /**
- * The stats of a file system entry, like fs.Stats, without loss of the values
- * of the file system: the inode number and the times in nanoseconds are bigints,
- * because they exceed the range in which a Number is exact,
- * and every other value is a Number, which holds it exactly
+ * Like fs.Stats, but the inode number and the times in nanoseconds are bigints, because a Number would round them, and
+ * the kinds of an entry are booleans instead of methods
  */
 export type FsStats = {
   isFile: boolean
@@ -26,12 +24,12 @@ export type FsStats = {
   size: number
   blksize: number
   blocks: number
-  /** Whole milliseconds since 1970, without the fraction that fs.Stats gives */
+  /** The four times in whole milliseconds since 1970, without the fraction that fs.Stats gives */
   atimeMs: number
   mtimeMs: number
   ctimeMs: number
   birthtimeMs: number
-  /** Nanoseconds since 1970 */
+  /** The same four times in nanoseconds */
   atimeNs: bigint
   mtimeNs: bigint
   ctimeNs: bigint
@@ -47,12 +45,11 @@ export type FsStatsOptions = {
 }
 
 /**
- * Like fs.promises.lstat, or fs.promises.stat with followLinks, but gives FsStats.
- * Throws when a value that FsStats holds as a Number lies outside the range
- * in which a Number is exact, instead of rounding it
+ * Like fs.promises.lstat, or fs.promises.stat with followLinks, but gives FsStats. Rejects when a value is too large for
+ * the exact Number that FsStats holds
  */
 export async function fsStats(
-  path: string,
+  path: fs.PathLike,
   options?: null | FsStatsOptions,
 ): Promise<FsStats> {
   const stats = options?.followLinks
@@ -87,13 +84,12 @@ export async function fsStats(
   }
 }
 
-const MAX_SAFE_BIGINT = /* @__PURE__ */ BigInt(Number.MAX_SAFE_INTEGER)
-
-function toNumberExact(value: bigint, name: string, path: string): number {
-  if (value > MAX_SAFE_BIGINT || value < -MAX_SAFE_BIGINT) {
+function toNumberExact(value: bigint, name: string, path: fs.PathLike): number {
+  const result = Number(value)
+  if (!Number.isSafeInteger(result)) {
     throw new Error(
-      `[fsStats] ${name} (${value}) of path (${path}) lies outside the range in which a Number is exact`,
+      `[fsStats] ${name} (${value}) of path (${String(path)}) lies outside the range in which a Number is exact`,
     )
   }
-  return Number(value)
+  return result
 }

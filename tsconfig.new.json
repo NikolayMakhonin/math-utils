@@ -82,6 +82,11 @@
     "./src/common/string/format/truncateString.*",
     "./src/common/object/compareJsonLike.*",
     "./src/common/debug/console/methodsReplace.*",
-    "./src/common/debug/console/consoleReplace.*"
+    "./src/common/debug/console/consoleReplace.*",
+    "./src/common/time/timeZone.*",
+    "./src/common/string/format/formatDate.*",
+    "./src/common/string/format/formatDateFileName.*",
+    "./src/common/async/Locker.*",
+    "./src/node/fs/fsStats.*"
   ]
 }

@@ -66,6 +66,11 @@ const FILES = [
   'src/common/object/compareJsonLike.*',
   'src/common/debug/console/methodsReplace.*',
   'src/common/debug/console/consoleReplace.*',
+  'src/common/time/timeZone.*',
+  'src/common/string/format/formatDate.*',
+  'src/common/string/format/formatDateFileName.*',
+  'src/common/async/Locker.*',
+  'src/node/fs/fsStats.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [
@@ -210,6 +215,10 @@ export default FILES.length === 0
           'sonarjs/pseudo-random': 'off',
           'sonarjs/shorthand-property-grouping': 'off',
           'sonarjs/too-many-break-or-continue-in-loop': 'off',
+
+          // Off because two classes that belong together, such as Locker and LockerWithId, share private functions in one
+          // file, which one file per class would have to export
+          'max-classes-per-file': 'off',
 
           // Off because tsc reports the same
           '@typescript-eslint/no-unused-vars': 'off',

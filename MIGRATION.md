@@ -55,6 +55,15 @@ const percent = Number.isNaN(value) ? null : minMax(value, 0, 100)
 
 `numberMod` also throws if the value is infinite, or if `mod` is not a finite number above 0. Version 5 returned a number or `NaN` in these cases.
 
+### `convertTimeZone`
+
+It treats `date` as a moment, such as `new Date()`, and the result shows in `timeZoneFrom` the time of `timeZoneTo` at that moment. In version 5 the result could be an hour off near a change of the clocks. If you pass a time that a person typed, for example `new Date('2024-03-10T01:30:00Z')` for 01:30 in New York, convert it to UTC first. Otherwise the time in the other time zone can be an hour off near a change of the clocks:
+
+```ts
+const moment = convertTimeZone(typedDate, 'America/New_York', 'UTC')
+const dateInKyiv = convertTimeZone(moment, 'UTC', 'Europe/Kiev')
+```
+
 ### `TaskRepeated`, `createTaskRepeated`, `withRetry`
 
 The repetition ends if `repeatStrategy` or its `delay` function returns nothing or an object without `delay`. Version 5 repeated at once in these cases. Set the delay to `-1` to repeat at once, or to `0` to repeat after a timer of 0 ms:
@@ -112,6 +121,17 @@ They throw for some numbers that version 5 accepted, so correct these numbers be
 They throw for a count that is negative or not an integer, such as `0.5` or `Infinity`. Version 5 accepted most of such counts. To take or release everything, pass the real number, for example `pool.release(pool.releaseAvailable)`. The same applies to the `size` of `allocate`. To create as many objects as fit into the pool, call it without a `size`.
 
 `release` of `ObjectPool` and `StackPool` throws if `start` or `end` is negative or not an integer, and if `start` is greater than `end`, which is the length of the array by default. Version 5 released nothing when `start` was greater than `end`, so skip the call in this case.
+
+### `Locker`, `LockerWithId`
+
+If you call `lock` inside an operation of the same lock (for `LockerWithId`, with the same id), the call waits until this operation ends. If the operation waits for that call, neither of them ever ends. Version 5 ran such a call at once if it came before the first `await` of the operation. Inside an operation, call your function directly, without another `lock`.
+
+`hasQueued` is `true` inside an operation from its start. In version 5 it was `false` before the first `await`.
+
+Two more changes apply only to `Locker`, because `LockerWithId` already worked this way:
+
+- If an operation fails and you ignore the promise of `lock`, the error is reported as an unhandled rejection, which ends a Node.js process by default. Version 5 lost the error if nothing else was running. Handle the error, for example `locker.lock(save).catch(console.error)`.
+- The next operation starts before your code after `await locker.lock(...)` continues. In version 5 your code continued first. Move into the operation everything that must happen before the next one starts.
 
 ### `toLazyFunc`
 

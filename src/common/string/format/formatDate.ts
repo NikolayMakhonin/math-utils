@@ -1,11 +1,11 @@
 import { convertTimeZone } from 'src/common/time/timeZone'
 
 /**
- * Formats the date in timeZone as `YYYY-MM-DD HH:mm:ss`.
+ * Formats the time that the clocks of timeZone show at date as `YYYY-MM-DD HH:mm:ss`.
+ * The default is the local time zone.
  * The dateTimeSeparator replaces the space, and timeSeparator replaces the colons.
- * The default timeZone is Local.
- * Returns 'Invalid Date' for an invalid date, also when timeZone moves it out of the range of Date.
- * Throws for a negative year
+ * A year above 9999 takes more digits. Throws for a negative year.
+ * Returns 'Invalid Date' for an invalid date, also when timeZone moves it out of the range of Date
  */
 export function formatDate(
   date: Date,
@@ -13,27 +13,32 @@ export function formatDate(
   dateTimeSeparator?: null | string,
   timeSeparator?: null | string,
 ): string {
-  date = convertTimeZone(date, 'UTC', timeZone)
-  // Checked after convertTimeZone, because it also gives an invalid date
-  // when the time in timeZone is out of the range of Date
-  if (Number.isNaN(date.getTime())) {
+  // The UTC getters of dateShown give the time that the clocks of timeZone show at date
+  const dateShown = convertTimeZone(date, 'UTC', timeZone)
+  const yearNumber = dateShown.getUTCFullYear()
+  // The date is also invalid when timeZone moves it out of the range of Date
+  if (Number.isNaN(yearNumber)) {
     return 'Invalid Date'
   }
-
-  const yearNumber = date.getUTCFullYear()
   if (yearNumber < 0) {
     throw new Error(
       `[formatDate] Negative year (${yearNumber}) is not supported`,
     )
   }
 
-  const year = yearNumber.toString().padStart(4, '0')
-  const month = (date.getUTCMonth() + 1).toString().padStart(2, '0')
-  const day = date.getUTCDate().toString().padStart(2, '0')
-  const hours = date.getUTCHours().toString().padStart(2, '0')
-  const minutes = date.getUTCMinutes().toString().padStart(2, '0')
-  const seconds = date.getUTCSeconds().toString().padStart(2, '0')
+  const year = String(yearNumber).padStart('YYYY'.length, '0')
+  const month = pad(dateShown.getUTCMonth() + 1)
+  const day = pad(dateShown.getUTCDate())
+  const hours = pad(dateShown.getUTCHours())
+  const minutes = pad(dateShown.getUTCMinutes())
+  const seconds = pad(dateShown.getUTCSeconds())
 
   const separator = timeSeparator ?? ':'
   return `${year}-${month}-${day}${dateTimeSeparator ?? ' '}${hours}${separator}${minutes}${separator}${seconds}`
+}
+
+// Puts a zero before a number of one digit
+function pad(value: number): string {
+  const text = String(value)
+  return text.length === 1 ? `0${text}` : text
 }
