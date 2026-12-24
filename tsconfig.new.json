@@ -87,6 +87,10 @@
     "./src/common/string/format/formatDate.*",
     "./src/common/string/format/formatDateFileName.*",
     "./src/common/async/Locker.*",
-    "./src/node/fs/fsStats.*"
+    "./src/node/fs/fsStats.*",
+    "./src/common/async/abort/combineAbortSignals.*",
+    "./src/common/time/clock-time/**/*",
+    "./src/common/async/wait/waitClockTimeMock.*",
+    "./src/common/random/helpers.*"
   ]
 }

@@ -7,56 +7,61 @@ type ClockTimeMockTimer = {
   readonly handler: () => void
 }
 
+type ClockTimeMockHandle = PairingNode<ClockTimeMockTimer>
+
 function timerLessThan(a: ClockTimeMockTimer, b: ClockTimeMockTimer): boolean {
   return a.time < b.time || (a.time === b.time && a.id < b.id)
 }
 
-export class ClockTimeMock implements IClockTime<
-  PairingNode<ClockTimeMockTimer>
-> {
-  readonly #queue: PairingHeap<ClockTimeMockTimer>
-  #time: number = 1
-  #nextId: number = 0
-  #timeUnique: number = 0
+/**
+ * A clock for tests. Its time stands still until setValue() or addValue() moves it, and these calls run the timers that
+ * are due by the new time
+ */
+export class ClockTimeMock implements IClockTime<ClockTimeMockHandle> {
+  readonly #queue = new PairingHeap<ClockTimeMockTimer>({
+    lessThanFunc: timerLessThan,
+  })
+  #time = 1
+  #timeUnique = 0
+  // The id of the last timer. Timers that are due at the same time run in the order of their ids
+  #lastId = 0
 
-  constructor() {
-    this.#queue = new PairingHeap<ClockTimeMockTimer>({
-      lessThanFunc: timerLessThan,
-    })
-  }
-
+  /** The count of the timers that have neither run nor been cleared */
   get queueSize(): number {
     return this.#queue.size
   }
 
+  /** The value() at which the next timer is due, or null without timers */
   get timeNextQueued(): number | null {
     return this.#queue.getMin()?.time ?? null
   }
 
+  /** Moves value() forward by duration, as setValue() does */
   addValue(duration: number): void {
     this.setValue(this.#time + duration)
   }
 
+  /**
+   * Moves value() to time and runs the timers that are due by then, in the order of their times. Each of them runs while
+   * value() is the time at which it is due. Throws for a time below value() and for one that is not finite
+   */
   setValue(time: number): void {
-    // The negated comparison also rejects a NaN time, which would run every timer and set value() to NaN
-    if (!(time >= this.#time)) {
+    if (!Number.isFinite(time) || time < this.#time) {
       throw new Error(
-        `[ClockTimeMock][setValue] time (${time})` +
-          ` should be >= value() (${this.#time})`,
+        `[ClockTimeMock][setValue] time (${time}) should be a finite number >= value() (${this.#time})`,
       )
     }
 
-    while (true) {
-      const timer = this.#queue.getMin()
-      if (timer == null || timer.time > time) {
-        break
-      }
+    let timer = this.#queue.getMin()
+    while (timer != null && timer.time <= time) {
       this.#queue.deleteMin()
       this.#time = timer.time
       timer.handler()
+      timer = this.#queue.getMin()
     }
 
-    this.#time = time
+    // A handler can have moved the time further
+    this.#time = Math.max(this.#time, time)
   }
 
   value(): number {
@@ -69,28 +74,26 @@ export class ClockTimeMock implements IClockTime<
     return next
   }
 
-  setTimeout(
-    handler: () => void,
-    timeout: number,
-  ): PairingNode<ClockTimeMockTimer> {
+  setTimeout(handler: () => void, timeout: number): ClockTimeMockHandle {
     // The negated comparison also rejects NaN
     if (!(timeout <= TIMEOUT_MAXIMUM)) {
       throw new RangeError(
         `[ClockTimeMock][setTimeout] timeout (${timeout}) should be <= ${TIMEOUT_MAXIMUM}`,
       )
     }
-    return this.#queue.add(
-      Object.freeze({
-        id: this.#nextId++,
-        // As in setTimeout of browsers and Node.js, a timeout below 0 counts as 0.
-        // A timer due before value() would make setValue() move value() back while its handler runs
-        time: this.#time + (timeout > 0 ? timeout : 0),
-        handler,
-      }),
-    )
+    this.#lastId++
+    return this.#queue.add({
+      id: this.#lastId,
+      // As in setTimeout() of browsers and Node.js, a timeout below 0 counts as 0. A timer due before value() would make
+      // setValue() move value() back while its handler runs
+      time: this.#time + Math.max(timeout, 0),
+      handler,
+    })
   }
 
-  clearTimeout(handle: PairingNode<ClockTimeMockTimer>): void {
-    this.#queue.delete(handle)
+  clearTimeout(handle: ClockTimeMockHandle | null | undefined): void {
+    if (handle != null) {
+      this.#queue.delete(handle)
+    }
   }
 }

@@ -1,7 +1,8 @@
 import { type IClockTime, TIMEOUT_MAXIMUM } from './contracts'
 
+/** The clock of performance.now() and of the timers of the platform */
 export class ClockTimeReal implements IClockTime {
-  #timeUnique: number = 0
+  #timeUnique = 0
 
   value(): number {
     return performance.now()
@@ -13,6 +14,8 @@ export class ClockTimeReal implements IClockTime {
     return next
   }
 
+  /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument -- IClockTime hands its
+     handles over as any */
   setTimeout(handler: () => void, timeout: number): any {
     // The negated comparison also rejects NaN
     if (!(timeout <= TIMEOUT_MAXIMUM)) {
@@ -26,6 +29,7 @@ export class ClockTimeReal implements IClockTime {
   clearTimeout(handle: any): void {
     clearTimeout(handle)
   }
+  /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument */
 }
 
 export const clockTimeReal = /* @__PURE__ */ new ClockTimeReal()

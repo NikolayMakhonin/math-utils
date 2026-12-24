@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, expectTypeOf } from 'vitest'
 import { Random } from './Random'
 import {
   arrayShuffle,
@@ -7,6 +7,7 @@ import {
   randomFloat,
   randomIndexWeighted,
   randomInt,
+  randomItem,
   randomItems,
 } from './helpers'
 
@@ -59,19 +60,39 @@ describe('randomFloat', () => {
 
   it('errors', () => {
     const rnd = new Random(0)
-    expect(() => randomFloat(rnd, 0)).toThrow()
-    expect(() => randomFloat(rnd, -1)).toThrow()
-    expect(() => randomFloat(rnd, 2, 1)).toThrow()
-    expect(() => randomFloat(rnd, 1, 1)).toThrow()
-    expect(() => randomFloat(rnd, NaN)).toThrow()
-    expect(() => randomFloat(rnd, 0, NaN)).toThrow()
-    expect(() => randomFloat(rnd, NaN, 1)).toThrow()
-    expect(() => randomFloat(rnd, Infinity)).toThrow()
-    expect(() => randomFloat(rnd, -1e308, 1e308)).toThrow()
+    for (const toExclusive of [0, -1, NaN, Infinity]) {
+      expect(() => randomFloat(rnd, toExclusive)).toThrow(
+        new Error(
+          `[random][randomFloat] toExclusive (${toExclusive}) - from (0) must be a finite number > 0`,
+        ),
+      )
+    }
+    for (const [from, toExclusive] of [
+      [2, 1],
+      [1, 1],
+      [0, NaN],
+      [NaN, 1],
+      [-1e308, 1e308],
+    ]) {
+      expect(() => randomFloat(rnd, from, toExclusive)).toThrow(
+        new Error(
+          `[random][randomFloat] toExclusive (${toExclusive}) - from (${from}) must be a finite number > 0`,
+        ),
+      )
+    }
   })
 })
 
 describe('randomInt', () => {
+  it('base', () => {
+    const rnd = new RandomFixed(0.5)
+    expect(randomInt(rnd, 3)).toBe(1)
+    expect(randomInt(rnd, 3, null)).toBe(1)
+    expect(randomInt(rnd, 10, 13)).toBe(11)
+    expect(randomInt(rnd, -3, 0)).toBe(-2)
+    expect(randomInt(new RandomFixed(0), -3, 0)).toBe(-3)
+  })
+
   it('stays below toExclusive at RANDOM_MAX', () => {
     const rnd = new RandomFixed(RANDOM_MAX)
     expect(randomInt(rnd, 3)).toBe(2)
@@ -80,12 +101,23 @@ describe('randomInt', () => {
 
   it('errors', () => {
     const rnd = new Random(0)
-    expect(() => randomInt(rnd, 0.5, 3)).toThrow(
-      '[random][randomInt] from (0.5) and toExclusive (3) must be integers',
+    for (const [from, toExclusive] of [
+      [0.5, 3],
+      [0, 2.5],
+      [2.5, null],
+      [NaN, null],
+    ] as const) {
+      expect(() => randomInt(rnd, from, toExclusive)).toThrow(
+        new Error(
+          `[random][randomInt] from (${from}) and toExclusive (${toExclusive}) must be integers`,
+        ),
+      )
+    }
+    expect(() => randomInt(rnd, 3, 3)).toThrow(
+      new Error(
+        '[random][randomFloat] toExclusive (3) - from (3) must be a finite number > 0',
+      ),
     )
-    expect(() => randomInt(rnd, 0, 2.5)).toThrow('toExclusive (2.5)')
-    expect(() => randomInt(rnd, 2.5)).toThrow('from (2.5)')
-    expect(() => randomInt(rnd, NaN)).toThrow('from (NaN)')
   })
 })
 
@@ -107,16 +139,16 @@ describe('randomIndexWeighted', () => {
     test([0, 1, 0], 1)
   })
 
-  it('selects by weight', () => {
-    expect(randomIndexWeighted(new RandomFixed(0), [1, 3])).toBe(0)
-    expect(randomIndexWeighted(new RandomFixed(0.24), [1, 3])).toBe(0)
-    expect(randomIndexWeighted(new RandomFixed(0.26), [1, 3])).toBe(1)
+  it('selects each index as often as its weight says', () => {
+    const indexes = Array.from({ length: 8 }, (_, i) =>
+      randomIndexWeighted(new RandomFixed(i / 8), [1, 0, 3, 4]),
+    )
+    expect(indexes).toEqual([0, 2, 2, 2, 3, 3, 3, 3])
     expect(randomIndexWeighted(new RandomFixed(RANDOM_MAX), [1, 3])).toBe(1)
   })
 
   it('never selects a zero weight', () => {
-    // The largest value of Math.random(). With it, value in randomIndexWeighted
-    // minus the weights 0.1, 0.2, 0.3 is exactly 0 because of rounding
+    // The largest value of Math.random(), which comes nearest to the sum of the weights
     const rnd = new RandomFixed(1 - 2 ** -53)
     expect(randomIndexWeighted(rnd, [0.1, 0.2, 0.3, 0])).toBe(2)
     expect(randomIndexWeighted(rnd, [0.1, 0.2, 0.3, 0, 0])).toBe(2)
@@ -125,16 +157,38 @@ describe('randomIndexWeighted', () => {
 
   it('errors', () => {
     const rnd = new Random(0)
-    expect(() => randomIndexWeighted(rnd, 1, null as any)).toThrow(/getWeight/)
-    expect(() => randomIndexWeighted(rnd, [-1, 3])).toThrow(/negative/)
-    expect(() => randomIndexWeighted(rnd, [-Infinity])).toThrow(/negative/)
-    expect(() => randomIndexWeighted(rnd, [NaN, 1])).toThrow()
-    expect(() => randomIndexWeighted(rnd, [Infinity, 1])).toThrow()
-    expect(() => randomIndexWeighted(rnd, NaN, () => 1)).toThrow(
-      '[random][randomIndexWeighted] length (NaN) must be an integer >= 0',
+    for (const weight of [-1, -Infinity, NaN, Infinity]) {
+      expect(() => randomIndexWeighted(rnd, [2, weight])).toThrow(
+        new Error(
+          `[random][randomIndexWeighted] weight (${weight}) of index 1 must be a finite number >= 0`,
+        ),
+      )
+    }
+    for (const length of [NaN, 1.5, -1]) {
+      expect(() => randomIndexWeighted(rnd, length, () => 1)).toThrow(
+        new Error(
+          `[random][randomIndexWeighted] length (${length}) must be an integer >= 0`,
+        ),
+      )
+    }
+    // Code without types can leave getWeight out
+    const getWeightMissing = undefined as unknown as () => number
+    expect(() => randomIndexWeighted(rnd, 1, getWeightMissing)).toThrow(
+      new Error(
+        '[random][randomIndexWeighted] weight (undefined) of index 0 must be a finite number >= 0',
+      ),
     )
-    expect(() => randomIndexWeighted(rnd, 1.5, () => 1)).toThrow('length (1.5)')
-    expect(() => randomIndexWeighted(rnd, -1, () => 1)).toThrow('length (-1)')
+    let callsCount = 0
+    expect(() =>
+      randomIndexWeighted(rnd, 2, () => {
+        callsCount++
+        return callsCount <= 2 ? 1 : 0
+      }),
+    ).toThrow(
+      new Error(
+        '[random][randomIndexWeighted] getWeight must give the same weight for an index at every call',
+      ),
+    )
   })
 })
 
@@ -165,11 +219,13 @@ describe('randomBoolean', () => {
 
   it('errors', () => {
     const rnd = new Random(0)
-    expect(() => randomBoolean(rnd, NaN)).toThrow(
-      '[random][randomBoolean] trueProbability (NaN) must be from 0 to 1',
-    )
-    expect(() => randomBoolean(rnd, -0.1)).toThrow('trueProbability (-0.1)')
-    expect(() => randomBoolean(rnd, 1.1)).toThrow('trueProbability (1.1)')
+    for (const trueProbability of [NaN, -0.1, 1.1]) {
+      expect(() => randomBoolean(rnd, trueProbability)).toThrow(
+        new Error(
+          `[random][randomBoolean] trueProbability (${trueProbability}) must be from 0 to 1`,
+        ),
+      )
+    }
   })
 })
 
@@ -185,7 +241,8 @@ describe('arrayShuffle', () => {
     const result = arrayShuffle(new Random(0), items)
     expect(result).toBe(items)
     expect(items).not.toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-    expect(items.slice().sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+    expect(items).toHaveLength(8)
+    expect(new Set(items)).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8]))
   })
 
   it('selects all permutations with equal probability', () => {
@@ -203,6 +260,32 @@ describe('arrayShuffle', () => {
   })
 })
 
+describe('randomItem', () => {
+  it('base', () => {
+    const items = ['a', 'b', 'c']
+    const itemsPicked = Array.from({ length: 3 }, (_, i) =>
+      randomItem(new RandomFixed(i / 3), items),
+    )
+    expect(itemsPicked).toEqual(['a', 'b', 'c'])
+    expect(items).toEqual(['a', 'b', 'c'])
+    expect(randomItem(new RandomFixed(0.5), 'abc')).toBe('b')
+  })
+
+  it('remove takes the item out of items and puts the last item into its place', () => {
+    const items = ['a', 'b', 'c', 'd']
+    expect(randomItem(new RandomFixed(0.25), items, true)).toBe('b')
+    expect(items).toEqual(['a', 'd', 'c'])
+    expect(randomItem(new RandomFixed(RANDOM_MAX), items, true)).toBe('c')
+    expect(items).toEqual(['a', 'd'])
+  })
+
+  it('errors', () => {
+    expect(() => randomItem(new Random(0), [])).toThrow(
+      new Error('[random][randomItem] items is empty'),
+    )
+  })
+})
+
 describe('randomItems', () => {
   it('base', () => {
     const rnd = new Random(0)
@@ -215,76 +298,64 @@ describe('randomItems', () => {
     const rnd = new Random(0)
     const items = [1, 2, 3]
     const result = randomItems(rnd, items, 2, true)
-    expect(result.length).toBe(2)
-    expect(items.length).toBe(1)
-    expect([...result, ...items].sort()).toEqual([1, 2, 3])
+    expect(result).toHaveLength(2)
+    expect(items).toHaveLength(1)
+    expect(new Set([...result, ...items])).toEqual(new Set([1, 2, 3]))
   })
 
   it('errors', () => {
     const rnd = new Random(0)
-    expect(() => randomItems(rnd, [], 1)).toThrow(/empty/)
-    expect(() => randomItems(rnd, [1], 2, true)).toThrow(/empty/)
-    expect(() => randomItems(rnd, [1], NaN)).toThrow(
-      '[random][randomItems] count (NaN) must be an integer >= 0',
-    )
-    expect(() => randomItems(rnd, [1], -1)).toThrow('count (-1)')
-    expect(() => randomItems(rnd, [1], 1.5)).toThrow('count (1.5)')
+    const errorEmpty = new Error('[random][randomItem] items is empty')
+    expect(() => randomItems(rnd, [], 1)).toThrow(errorEmpty)
+    expect(() => randomItems(rnd, [1], 2, true)).toThrow(errorEmpty)
+    for (const count of [NaN, -1, 1.5]) {
+      expect(() => randomItems(rnd, [1], count)).toThrow(
+        new Error(
+          `[random][randomItems] count (${count}) must be an integer >= 0`,
+        ),
+      )
+    }
   })
 })
 
-enum NumericEnum {
-  A,
-  B,
-  C,
-}
-
-enum FractionalEnum {
-  A = -1,
-  B = 1.5,
-}
-
-enum StringEnum {
-  A = 'a',
-  B = 'b',
-}
-
-enum MixedEnum {
-  A = 1,
-  B = 'A',
-}
-
 describe('randomEnum', () => {
-  function test(
-    enumType: Record<string, any>,
+  // The object that TypeScript emits for an enum, where a numeric member also maps its value back to its name. The test
+  // writes it out, because erasableSyntaxOnly of tsconfig.new.json rejects the syntax of enum
+  const NumericEnum = { A: 0, '0': 'A', B: 1, '1': 'B', C: 2, '2': 'C' }
+
+  function testValues(
     expected: unknown[],
-    predicate?: null | ((value: any) => boolean),
+    predicate?: null | ((value: unknown) => boolean),
   ) {
-    const rnd = new Random(0)
-    const values = new Set<unknown>()
-    for (let i = 0; i < 1000; i++) {
-      values.add(randomEnum(rnd, enumType, predicate))
-    }
-    expect(Array.from(values).sort()).toEqual(expected.slice().sort())
+    const values = expected.map((_, i) =>
+      randomEnum(new RandomFixed(i / expected.length), NumericEnum, predicate),
+    )
+    expect(values).toEqual(expected)
   }
 
-  it('base', () => {
-    test({ a: 1 }, [1])
-    test(NumericEnum, [0, 1, 2])
-    test(FractionalEnum, [-1, 1.5])
-    test(StringEnum, ['a', 'b'])
-    test(MixedEnum, [1, 'A'])
-    test({ x: 'y', y: 5 }, ['y', 5])
-    test({ '0': 'a', a: 1 }, ['a', 1])
+  it('gives each value of an enum, and no name of a numeric one', () => {
+    testValues([0, 1, 2])
   })
 
   it('predicate', () => {
-    test(NumericEnum, [1, 2], value => value !== NumericEnum.A)
-    test(StringEnum, ['b'], value => value === StringEnum.B)
+    testValues([1, 2], value => value !== NumericEnum.A)
+  })
+
+  it('takes an object whose type is an interface, and gives the type of its values', () => {
+    interface Levels {
+      low: 1
+      high: 2
+    }
+    const levels: Levels = { low: 1, high: 2 }
+    const value = randomEnum(new RandomFixed(0), levels)
+    expectTypeOf(value).toEqualTypeOf<1 | 2>()
+    expect(value).toBe(1)
   })
 
   it('errors', () => {
     const rnd = new Random(0)
-    expect(() => randomEnum(rnd, {})).toThrow()
-    expect(() => randomEnum(rnd, NumericEnum, () => false)).toThrow()
+    const errorEmpty = new Error('[random][randomItem] items is empty')
+    expect(() => randomEnum(rnd, {})).toThrow(errorEmpty)
+    expect(() => randomEnum(rnd, NumericEnum, () => false)).toThrow(errorEmpty)
   })
 })

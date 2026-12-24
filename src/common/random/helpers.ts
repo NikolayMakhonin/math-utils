@@ -1,36 +1,44 @@
-import { Random } from './Random'
+import { EMPTY_ARRAY } from 'src/common/constants'
 import { getEnumValues } from 'src/common/object/getEnumValues'
+import type { EnumOf, Obj } from 'src/common/types/common'
+import type { Random } from './Random'
 
+/**
+ * A random number of the range that starts at from and ends before toExclusive. With one number, the range starts at 0
+ * and ends before that number. Throws when the range is empty or infinite
+ */
 export function randomFloat(
   rnd: Random,
   from: number,
   toExclusive?: null | number,
 ): number {
-  if (toExclusive == null) {
-    toExclusive = from
-    from = 0
-  }
-  const range = toExclusive - from
+  const start = toExclusive == null ? 0 : from
+  const end = toExclusive ?? from
+  const range = end - start
+  // The negated comparison also rejects NaN
   if (!(range > 0 && range < Infinity)) {
     throw new Error(
-      `[random][randomFloat] toExclusive (${toExclusive}) - from (${from}) must be a finite number > 0`,
+      `[random][randomFloat] toExclusive (${end}) - from (${start}) must be a finite number > 0`,
     )
   }
-  const value = rnd.next() * range + from
-  // When range is small relative to from, the sum can round up to toExclusive.
-  // Returning from in this case keeps the results uniform.
-  // Each result gets the sums that round to it on both sides.
-  // No sum is less than from, so without this case from gets half the share
-  return value < toExclusive ? value : from
+  const value = rnd.next() * range + start
+  // When range is small relative to start, the sum can round up to end. Returning start in this case keeps the results
+  // uniform: each result gets the sums that round to it on both sides, while no sum is less than start, so without this
+  // case start would get half the share
+  return value < end ? value : start
 }
 
+/**
+ * Like randomFloat, but gives an integer, each one of the range with the same probability. The bounds must be integers.
+ * A Random with a seed gives at most 2^32 different numbers, so of a range of more integers it reaches only a part
+ */
 export function randomInt(
   rnd: Random,
   from: number,
   toExclusive?: null | number,
 ): number {
-  // With a fractional from, the result can lie below it,
-  // and with a fractional toExclusive, the largest integer gets a smaller share
+  // With a fractional from, the result could lie below it, and with a fractional toExclusive, the largest integer would
+  // get a smaller share
   if (
     !Number.isInteger(from) ||
     (toExclusive != null && !Number.isInteger(toExclusive))
@@ -42,11 +50,14 @@ export function randomInt(
   return Math.floor(randomFloat(rnd, from, toExclusive))
 }
 
+const TRUE_PROBABILITY_DEFAULT = 0.5
+
+/** Gives true with the probability trueProbability, a number from 0 to 1. Default: 0.5 */
 export function randomBoolean(
   rnd: Random,
   trueProbability?: null | number,
 ): boolean {
-  const probability = trueProbability ?? 0.5
+  const probability = trueProbability ?? TRUE_PROBABILITY_DEFAULT
   // The negated comparison also rejects NaN
   if (!(probability >= 0 && probability <= 1)) {
     throw new Error(
@@ -56,8 +67,16 @@ export function randomBoolean(
   return rnd.next() < probability
 }
 
-/** Returns -1 when there are no weights or all of them are 0 */
-export function randomIndexWeighted(rnd: Random, weights: number[]): number
+/**
+ * A random index of a list of weights: an index with the weight 2 comes twice as often as one with the weight 1, and
+ * one with the weight 0 never. Returns -1 when there are no weights or all of them are 0.
+ * In place of a list it takes the length and getWeight, which it calls up to twice for an index, so getWeight must give
+ * the same weight again
+ */
+export function randomIndexWeighted(
+  rnd: Random,
+  weights: readonly number[],
+): number
 export function randomIndexWeighted(
   rnd: Random,
   length: number,
@@ -65,97 +84,112 @@ export function randomIndexWeighted(
 ): number
 export function randomIndexWeighted(
   rnd: Random,
-  length: number | number[],
+  lengthOrWeights: number | readonly number[],
   getWeight?: null | ((index: number) => number),
 ): number {
-  if (Array.isArray(length)) {
-    const weights = length
-    length = weights.length
-    getWeight = index => weights[index]
+  const isLength = typeof lengthOrWeights === 'number'
+  const length = isLength ? lengthOrWeights : lengthOrWeights.length
+  // With a length, getWeight gives the weights in place of the list
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- EMPTY_ARRAY holds no items, and its type any makes it fit a list of any items
+  const weights: readonly number[] = isLength ? EMPTY_ARRAY : lengthOrWeights
+  const totalWeight = calcTotalWeight(length, weights, getWeight)
+  if (totalWeight === 0) {
+    return -1
   }
-  if (!getWeight) {
-    throw new Error('[random][randomIndexWeighted] getWeight is required')
+
+  const value = randomFloat(rnd, totalWeight)
+  let sum = 0
+  for (let i = 0; i < length; i++) {
+    // The sums repeat those of calcTotalWeight, so the last one equals totalWeight, which is above value. An index with
+    // the weight 0 leaves the sum as it is, so the loop never ends at it
+    sum += getWeight ? getWeight(i) : weights[i]
+    if (value < sum) {
+      return i
+    }
   }
+  throw new Error(
+    '[random][randomIndexWeighted] getWeight must give the same weight for an index at every call',
+  )
+}
+
+function calcTotalWeight(
+  length: number,
+  weights: readonly number[],
+  getWeight: undefined | null | ((index: number) => number),
+): number {
   if (!(Number.isInteger(length) && length >= 0)) {
     throw new Error(
       `[random][randomIndexWeighted] length (${length}) must be an integer >= 0`,
     )
   }
-
   let totalWeight = 0
   for (let i = 0; i < length; i++) {
-    const weight = getWeight(i)
-    if (weight < 0) {
+    const weight = getWeight ? getWeight(i) : weights[i]
+    // The negated comparison also rejects NaN
+    if (!(weight >= 0 && weight < Infinity)) {
       throw new Error(
-        `[random][randomIndexWeighted] weight (${weight}) of index ${i} must not be negative`,
+        `[random][randomIndexWeighted] weight (${weight}) of index ${i} must be a finite number >= 0`,
       )
     }
     totalWeight += weight
   }
-  if (totalWeight === 0) {
-    return -1
-  }
-  let value = randomFloat(rnd, totalWeight)
-  let lastIndex = -1
-  for (let i = 0; i < length; i++) {
-    const weight = getWeight(i)
-    if (weight > 0) {
-      value -= weight
-      if (value < 0) {
-        return i
-      }
-      lastIndex = i
-    }
-  }
-  // Rounding errors can leave value >= 0 after subtracting all weights.
-  // In this case the last index with a positive weight is selected, never a zero weight
-  return lastIndex
+  return totalWeight
 }
 
+/**
+ * A random item of items, each one with the same probability. Throws when items is empty.
+ * With remove, it takes the item out of items and puts the last item into its place, so the order of items changes
+ */
 export function randomItem<T>(
   rnd: Random,
-  items: Array<T> | ArrayLike<T>,
+  items: ArrayLike<T>,
   remove?: null | false,
 ): T
 export function randomItem<T>(
   rnd: Random,
-  items: Array<T>,
+  items: T[],
   remove?: null | boolean,
 ): T
 export function randomItem<T>(
   rnd: Random,
-  items: Array<T> | ArrayLike<T>,
+  items: ArrayLike<T>,
   remove?: null | boolean,
 ): T {
-  const length = items.length
+  const { length } = items
   if (length === 0) {
     throw new Error('[random][randomItem] items is empty')
   }
   const index = randomInt(rnd, length)
   const item = items[index]
   if (remove) {
-    const arr = items as Array<T>
+    // The overloads give remove to arrays alone
+    const arr = items as T[]
     arr[index] = arr[length - 1]
     arr.length = length - 1
   }
   return item
 }
 
+/**
+ * A list of count items, each one picked by randomItem from all items, so an item can come several times.
+ * With remove, every pick takes its item out of items, so each item comes at most once, and it throws when items has
+ * fewer than count items
+ */
 export function randomItems<T>(
   rnd: Random,
-  items: Array<T> | ArrayLike<T>,
+  items: ArrayLike<T>,
   count: number,
   remove?: null | false,
 ): T[]
 export function randomItems<T>(
   rnd: Random,
-  items: Array<T>,
+  items: T[],
   count: number,
   remove?: null | boolean,
 ): T[]
 export function randomItems<T>(
   rnd: Random,
-  items: Array<T> | ArrayLike<T>,
+  items: ArrayLike<T>,
   count: number,
   remove?: null | boolean,
 ): T[] {
@@ -166,27 +200,31 @@ export function randomItems<T>(
   }
   const result: T[] = []
   for (let i = 0; i < count; i++) {
-    result.push(randomItem(rnd, items as Array<T>, remove))
+    // The overloads give remove to arrays alone
+    result.push(randomItem(rnd, items as T[], remove))
   }
   return result
 }
 
-export function randomEnum<EnumType extends Record<string, any>>(
+/**
+ * A random value of an enum, or of an object that replaces one, each one with the same probability. With predicate, only
+ * the values count for which it returns true. Throws when no value is left
+ */
+export function randomEnum<EnumType extends Obj>(
   rnd: Random,
   enumType: EnumType,
-  predicate?: null | ((value: EnumType[keyof EnumType]) => boolean),
-): EnumType[keyof EnumType] {
+  predicate?: null | ((value: EnumOf<EnumType>) => boolean),
+): EnumOf<EnumType> {
   return randomItem(rnd, getEnumValues(enumType, { filter: predicate }))
 }
 
+/** Puts the items of array into a random order, each order with the same probability, and returns the same array */
 export function arrayShuffle<T>(rnd: Random, array: T[]): T[] {
   for (let i = 1, len = array.length; i < len; i++) {
     const j = randomInt(rnd, 0, i + 1)
-    if (i !== j) {
-      const temp = array[i]
-      array[i] = array[j]
-      array[j] = temp
-    }
+    const temp = array[i]
+    array[i] = array[j]
+    array[j] = temp
   }
   return array
 }

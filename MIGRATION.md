@@ -105,7 +105,7 @@ consoleReplace((console, level, args) => {
 
 They throw for a value that JSON cannot hold: a `Date`, an instance of a class, a function, `NaN`, or `Infinity`. Version 5 accepted most of them. Convert such values before the call, for example a date with `toISOString()`. This also applies to the arguments of a function that you cache with `createFileCacheOptions`, unless you pass your own `converterInput`.
 
-### `repeatStrategyRetry`, `randomInt`, `randomItems`, `randomBoolean`, `Random`, `getRandomFunc`, `truncateString`, `formatAny`
+### `repeatStrategyRetry`, `randomInt`, `randomItems`, `randomBoolean`, `Random`, `getRandomFunc`, `truncateString`, `formatAny`, `delay`, `withTimeout`, `timeoutAbortController`, `getDateInet`, `TimeLimitPool`, `clockReal`, `ClockMock`, `waitClockTimeMock`
 
 They throw for some numbers that version 5 accepted, so correct these numbers before the call:
 
@@ -115,6 +115,8 @@ They throw for some numbers that version 5 accepted, so correct these numbers be
 - `randomBoolean`: a probability below 0 or above 1.
 - `Random` and `getRandomFunc`: a seed that is not an integer.
 - `truncateString` and `formatAny`: a negative `maxLength`, `maxDepth`, `maxItems`, or `maxStringLength`. Version 5 took it as 0.
+- `delay`, `withTimeout`, `timeoutAbortController`, `getDateInet`, `TimeLimitPool`, and `setTimeout` of `clockReal` and `ClockMock`: a time above 2147483647 ms, which is about 24.8 days. The timers of browsers and Node.js cannot wait that long, so with them such a wait ended too early in version 5. All these functions throw for `NaN` too, and `TimeLimitPool` for a negative `time`.
+- `ClockMock` and `waitClockTimeMock`: `Infinity` in `setValue`, `addValue`, or `timeout`. To run all timers of the mock, call `await waitClockTimeMock(clock.time)`.
 
 ### `Pool`, `PoolMult`, `PoolMap`, `Pools`, `DependentPool`, `TimeLimitPool`, `poolWait`, `ObjectPool`, `StackPool`
 

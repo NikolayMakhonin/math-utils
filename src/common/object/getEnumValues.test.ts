@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, expectTypeOf } from 'vitest'
 import { getEnumValues } from './getEnumValues'
 
 // The objects that TypeScript emits for enums, where a numeric member also maps its value back to its name. The test
@@ -39,5 +39,17 @@ describe('getEnumValues', () => {
     ).toEqual([1, 2])
     expect(filterInputs).toEqual([0, 1, 2])
     expect(getEnumValues(StringEnum, { filter: () => false })).toEqual([])
+  })
+
+  it('takes an object whose type is an interface', () => {
+    // Unlike a type, an interface has no index signature, so it does not fit Record<string, unknown>
+    interface Levels {
+      low: 1
+      high: 2
+    }
+    const levels: Levels = { low: 1, high: 2 }
+    const values = getEnumValues(levels)
+    expectTypeOf(values).toEqualTypeOf<(1 | 2)[]>()
+    expect(values).toEqual([1, 2])
   })
 })

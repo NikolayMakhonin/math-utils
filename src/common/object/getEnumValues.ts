@@ -1,10 +1,10 @@
-import type { EnumOf } from 'src/common/types/common'
+import type { EnumOf, Obj } from 'src/common/types/common'
 
 /**
  * Like Object.values, but without the reverse mapping entries
  * of numeric TypeScript enums
  */
-export function getEnumValues<EnumType extends Record<string, unknown>>(
+export function getEnumValues<EnumType extends Obj>(
   enumObject: EnumType,
   options?: null | GetEnumValuesOptions<EnumType>,
 ): EnumOf<EnumType>[] {

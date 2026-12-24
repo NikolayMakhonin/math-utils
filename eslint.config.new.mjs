@@ -71,6 +71,10 @@ const FILES = [
   'src/common/string/format/formatDateFileName.*',
   'src/common/async/Locker.*',
   'src/node/fs/fsStats.*',
+  'src/common/async/abort/combineAbortSignals.*',
+  'src/common/time/clock-time/**',
+  'src/common/async/wait/waitClockTimeMock.*',
+  'src/common/random/helpers.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [
@@ -169,6 +173,12 @@ export default FILES.length === 0
           '@typescript-eslint/restrict-template-expressions': [
             'warn',
             { allowBoolean: true, allowNullish: true, allowNumber: true },
+          ],
+          // A loop that ends in its middle, such as one that waits before it checks its end, reads best as while (true)
+          // with a return there, and nobody writes this literal by mistake
+          '@typescript-eslint/no-unnecessary-condition': [
+            'warn',
+            { allowConstantLoopConditions: 'only-allowed-literals' },
           ],
           // The alias src of vite.config.ts leads to files of the project, never to a package, while the module
           // resolution that the rule calls knows no alias, so the rule takes an import of src for a package missing

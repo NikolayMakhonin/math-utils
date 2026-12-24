@@ -1,4 +1,4 @@
-import { describe, it, assert } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 import { createTestVariants } from '@flemist/test-variants'
 import { delay } from 'src/common/async/wait/delay'
 import { ClockMock, clockReal, type IClock } from '../clock'
@@ -6,6 +6,24 @@ import { ClockMock, clockReal, type IClock } from '../clock'
 describe('time > ClockTimeMock', () => {
   function test({ clock, times, postDelay, resolve }: TestOptions): number {
     const result: string[] = []
+
+    function start(time: TestTime) {
+      const handle: unknown = clock.time.setTimeout(() => {
+        result.push(`completed: ${time.index}`)
+      }, time.timeout)
+
+      if (time.abort != null) {
+        if (time.abort < 0) {
+          clock.time.clearTimeout(handle)
+        } else {
+          clock.time.setTimeout(() => {
+            clock.time.clearTimeout(handle)
+            result.push(`aborted: ${time.index}`)
+          }, time.abort)
+        }
+      }
+    }
+
     let timeMax = 0
     for (let i = 0, len = times.length; i < len; i++) {
       const time = times[i]
@@ -13,28 +31,12 @@ describe('time > ClockTimeMock', () => {
         timeMax,
         (time.start ?? 0) + Math.max(time.timeout, time.abort ?? 0),
       )
-
-      function start() {
-        const handle = clock.time.setTimeout(() => {
-          result.push(`completed: ${time.index}`)
-        }, time.timeout)
-
-        if (time.abort != null) {
-          if (time.abort < 0) {
-            clock.time.clearTimeout(handle)
-          } else {
-            clock.time.setTimeout(() => {
-              clock.time.clearTimeout(handle)
-              result.push(`aborted: ${time.index}`)
-            }, time.abort)
-          }
-        }
-      }
-
       if (time.start == null) {
-        start()
+        start(time)
       } else {
-        clock.time.setTimeout(start, time.start)
+        clock.time.setTimeout(() => {
+          start(time)
+        }, time.start)
       }
     }
 
@@ -193,7 +195,7 @@ describe('time > ClockTimeMock', () => {
       setTimeout(() => result.push(2), 0)
       setTimeout(() => result.push(3), 0)
       await delay(10)
-      assert.deepStrictEqual(result, [1, 2, 3, 4, 5, 6])
+      expect(result).toEqual([1, 2, 3, 4, 5, 6])
       result.length = 0
     }
   })
