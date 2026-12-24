@@ -28,7 +28,7 @@ urlGetStrings('name', url)?.[0]
 
 ### `urlGetInt`, `urlGetFloat`, `urlParamToInt`, `urlParamToFloat`
 
-A value that is not entirely a number gives `null`. Version 5 read `10px` as 10 and `1,5` as 1. The two functions for integers also give `null` for a fraction such as `1.5`, which version 5 read as 1. If you need such values, take the text from `urlGetString` and parse it yourself.
+A value that is not entirely a number gives `null`. Version 5 read `10px` as 10 and `1,5` as 1. The two functions for integers also give `null` for a fraction such as `1.5`, which version 5 read as 1. The other two also give `null` for `Infinity` and for a number that is too large, such as `1e1000`, which version 5 read as `Infinity`. If you need such values, take the text from `urlGetString` and parse it yourself.
 
 ### `createUniquePseudoRandom`
 

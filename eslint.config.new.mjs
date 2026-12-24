@@ -75,6 +75,11 @@ const FILES = [
   'src/common/time/clock-time/**',
   'src/common/async/wait/waitClockTimeMock.*',
   'src/common/random/helpers.*',
+  'src/node/test/helpers/waitPageStable.*',
+  'src/common/async/value-state/**',
+  'src/common/async/lazy.*',
+  'src/common/url/urlGet.*',
+  'src/common/number/floatAsInt.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

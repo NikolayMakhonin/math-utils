@@ -14,7 +14,6 @@ import {
 } from 'playwright'
 import {
   AbortControllerFast,
-  AbortError,
   type IAbortSignalFast,
 } from '@flemist/abort-controller-fast'
 import {
@@ -150,7 +149,8 @@ export function createTestE2e<Args extends Obj>(
                 `[test][createTestE2e] END [${countCompleted++}] ${name} (${browserName}): ${url}`,
               )
             } catch (error: any) {
-              if (abortSignal!.aborted || error instanceof AbortError) {
+              // An AbortError without an abort of the signal is a failure of the test, such as a timeout of withTimeout
+              if (abortSignal!.aborted) {
                 console.log(
                   `[test][createTestE2e] ABORTED ${name} (${browserName}): ${url}`,
                 )
@@ -172,7 +172,8 @@ export function createTestE2e<Args extends Obj>(
         },
       })
     } catch (error: any) {
-      if (error instanceof AbortError) {
+      // An abort before the start of the test function gives its reason here
+      if (abortSignalCall.aborted && error === abortSignalCall.reason) {
         return
       }
       throw error

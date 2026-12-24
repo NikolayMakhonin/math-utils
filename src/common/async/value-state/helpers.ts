@@ -9,49 +9,30 @@ import type {
 import type { PromiseLikeOrValue } from 'src/common/types/common'
 import { isPromiseLike } from 'src/common/async/promise/isPromiseLike'
 
+/** Creates a state with the fields of props, where a flag that they leave out is false */
 export function createValueState<TValue>(
-  props: IValueState<TValue> = {},
+  props?: null | IValueState<TValue>,
 ): ValueState<TValue> {
-  return new (ValueState as any)(props)
+  return new ValueState(props)
 }
 
-export function toValueState<TValue>(value: TValue) {
+/** Creates the state of a loaded value */
+export function toValueState<TValue>(value: TValue): ValueState<TValue> {
   return createValueState({
     value,
     hasValue: true,
   })
 }
 
-export function toValueStateError<TValue = any>(error: any) {
-  return createValueState<TValue>({
+/** Creates the state of a failed load */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- A state without a value fits a variable for a state of any type, which a default of unknown would refuse
+export function toValueStateError<TValue = any>(
+  error: unknown,
+): ValueState<TValue> {
+  return createValueState({
     error,
     hasError: true,
   })
-}
-
-function resolveValueStates<TValues extends ValueState<any>[]>(
-  values: TValues,
-): ValueState<OfValueStateOrValues<TValues>> {
-  const state = createValueState<OfValueStateOrValues<TValues>>({
-    value: [] as any,
-    hasValue: true,
-  })
-
-  for (let i = 0, len = values.length; i < len; i++) {
-    const value = values[i]
-    if (!(value instanceof ValueState)) {
-      throw new Error(
-        `[resolveValueStates] values[${i}] should be a ValueState`,
-      )
-    }
-    state.hasValue &&= value.hasValue
-    state.loading ||= value.loading
-    state.hasError ||= value.hasError
-    state.error ||= value.error
-    state.value![i] = value.value
-  }
-
-  return state
 }
 
 /**
@@ -64,96 +45,129 @@ function resolveValueStates<TValues extends ValueState<any>[]>(
  * Throws for an item of values that is not a ValueState
  */
 export function resolveValueStatesFunc<
-  TValues extends ValueState<any>[],
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- With unknown, a parameter of func with a type of its own would not fit a state without a value that the call creates
+  TValues extends ValueState<any>[] | [],
   TResult,
 >(
   values: TValues,
   func: (...values: OfValueStateOrValues<TValues>) => TResult,
 ): ValueState<TResult> {
-  const state = resolveValueStates(values)
-  if (state.hasValue) {
-    try {
-      state.value = func(
-        ...(state.value as OfValueStateOrValues<TValues>),
-      ) as any
-    } catch (error) {
-      state.value = void 0
-      state.hasValue = false
-      state.error = error
-      state.hasError = true
+  const result = createValueState<TResult>()
+  result.hasValue = true
+  const funcArgs: unknown[] = []
+  for (let i = 0, len = values.length; i < len; i++) {
+    const state: unknown = values[i]
+    if (!(state instanceof ValueState)) {
+      throw new Error(
+        `[resolveValueStatesFunc] values[${i}] should be a ValueState`,
+      )
     }
-  } else {
-    state.value = void 0
+    if (state.loading) {
+      result.loading = true
+    }
+    if (!state.hasValue) {
+      result.hasValue = false
+    }
+    if (state.hasError && !result.hasError) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- IValueState declares the error as any
+      result.error = state.error
+      result.hasError = true
+    }
+    funcArgs[i] = state.value
   }
-  return state as ValueState<TResult>
+
+  if (result.hasValue) {
+    try {
+      // A loop cannot build the type of the tuple
+      result.value = func(...(funcArgs as OfValueStateOrValues<TValues>))
+    } catch (error) {
+      result.hasValue = false
+      result.error = error
+      result.hasError = true
+    }
+  }
+  return result
 }
 
 /**
- * Sets loading on the state, waits for valueAsync, and writes its value or its error
- * into the state, through the updater when one is given.
- * An error of valueAsync goes into the state, so the returned promise resolves with it
+ * Loads valueAsync into a state: sets loading at once, and then writes the value, or the error, beside which the state
+ * keeps the value that it had. Resolves with the state in both cases, and creates one when no state is given.
+ * An updater works like update of a store, which can hold no state yet. An error that it throws rejects the promise.
+ * A ValueState that valueAsync gives is copied whole. A value without a promise is in the state before the call
+ * returns. When several calls load into one state, the one that ends last decides what it holds
  */
 export async function asyncToValueState<TValue>(
   valueAsync: AsyncOrValue<TValue>,
-  stateOrUpdater?:
-    null | ValueState<TValue> | ValueStateUpdater<ValueState<TValue>>,
+  stateOrUpdater?: null | StateOrUpdater<TValue>,
 ): Promise<ValueState<TValue>> {
-  const updater: ValueStateUpdater<ValueState<TValue>> =
-    typeof stateOrUpdater === 'function'
-      ? stateOrUpdater
-      : update => {
-          stateOrUpdater = update(stateOrUpdater as ValueState<TValue>)
-        }
-  let state: ValueState<TValue>
+  const target = stateOrUpdater ?? createValueState<TValue>()
+  changeState(target, writeLoadStart, undefined)
 
+  let value: StateOrValue<TValue>
   try {
-    updater(o => {
-      state = o || createValueState<TValue>()
-      state.loading = true
-      return state
-    })
-
-    const valuePromise: PromiseLikeOrValue<StateOrValue<TValue>> =
-      typeof valueAsync === 'function' ? (valueAsync as any)() : valueAsync
-
-    let value: StateOrValue<TValue>
-
-    if (isPromiseLike(valuePromise)) {
-      value = await valuePromise
-    } else {
-      value = valuePromise
-    }
-
-    if (value instanceof ValueState) {
-      updater(o => {
-        state = o || createValueState<TValue>()
-        state.value = value.value
-        state.hasValue = value.hasValue
-        state.error = value.error
-        state.hasError = value.hasError
-        state.loading = value.loading
-        return state
-      })
-    } else {
-      updater(o => {
-        state = o || createValueState<TValue>()
-        state.value = value as TValue
-        state.hasValue = true
-        state.error = null
-        state.hasError = false
-        state.loading = false
-        return state
-      })
-    }
+    const promiseOrValue =
+      typeof valueAsync === 'function'
+        ? (valueAsync as () => PromiseLikeOrValue<StateOrValue<TValue>>)()
+        : valueAsync
+    // Without a promise, the value is in the state before the call returns
+    value = isPromiseLike(promiseOrValue)
+      ? await promiseOrValue
+      : promiseOrValue
   } catch (error) {
-    updater(o => {
-      state = o || createValueState<TValue>()
-      state.error = error
-      state.hasError = true
-      state.loading = false
-      return state
-    })
+    return changeState(target, writeLoadError, error)
   }
+  return changeState(target, writeLoadResult, value)
+}
 
-  return state!
+function writeLoadStart(state: ValueState<unknown>): void {
+  state.loading = true
+}
+
+function writeLoadError(state: ValueState<unknown>, error: unknown): void {
+  state.loading = false
+  state.error = error
+  state.hasError = true
+}
+
+function writeLoadResult<TValue>(
+  state: ValueState<TValue>,
+  value: StateOrValue<TValue>,
+): void {
+  if (value instanceof ValueState) {
+    state.loading = value.loading
+    state.value = value.value
+    state.hasValue = value.hasValue
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- IValueState declares the error as any
+    state.error = value.error
+    state.hasError = value.hasError
+  } else {
+    state.loading = false
+    state.value = value
+    state.hasValue = true
+    state.error = null
+    state.hasError = false
+  }
+}
+
+type StateOrUpdater<TValue> =
+  | ValueState<TValue>
+  | ValueStateUpdater<ValueState<TValue>, ValueState<TValue> | null | undefined>
+
+/** Changes the state, or the one that the updater holds, or a new one when it holds none, and returns it */
+function changeState<TValue, Arg>(
+  stateOrUpdater: StateOrUpdater<TValue>,
+  change: (state: ValueState<TValue>, arg: Arg) => void,
+  arg: Arg,
+): ValueState<TValue> {
+  if (typeof stateOrUpdater !== 'function') {
+    change(stateOrUpdater, arg)
+    return stateOrUpdater
+  }
+  let result!: ValueState<TValue>
+  stateOrUpdater(state => {
+    result = state ?? createValueState<TValue>()
+    change(result, arg)
+    return result
+  })
+  return result
 }

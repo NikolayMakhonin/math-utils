@@ -1,38 +1,29 @@
 // TODO: использовать эти хэлперы везде где требуется брать параметры из URL
 
-function normalizeParamName(name: string): string {
-  // Keeps underscores and the letters, marks, and digits of every script.
-  // A replace of \W would keep the ASCII ones alone.
-  // Two different names in Cyrillic or another script would become equal
-  return name.replace(/[^\p{L}\p{M}\p{N}_]/gu, '').toLowerCase()
-}
+/** An absolute URL, as text or parsed, or search params alone */
+export type UrlOrParams = string | URL | URLSearchParams
 
 /**
- * The search params of urlOrParams, of location without it, or empty params
- * where no location exists, such as in Node.js. Throws on a string that is no
- * absolute URL
+ * The search params of urlOrParams, of location without it, or empty params where no location exists, such as in
+ * Node.js. Throws on a string that is no absolute URL
  */
 export function urlGetParams(
-  urlOrParams?: null | string | URL | URLSearchParams,
+  urlOrParams?: null | UrlOrParams,
 ): URLSearchParams {
-  if (urlOrParams instanceof URL) {
-    return urlOrParams.searchParams
+  if (urlOrParams == null) {
+    return new URLSearchParams(
+      typeof location === 'undefined' ? '' : location.search,
+    )
   }
-  if (urlOrParams instanceof URLSearchParams) {
-    return urlOrParams
-  }
-  if (typeof urlOrParams === 'string') {
-    return new URL(urlOrParams).searchParams
-  }
-  if (typeof location !== 'undefined') {
-    return new URL(location.href).searchParams
-  }
-  return new URLSearchParams()
+  const source =
+    typeof urlOrParams === 'string' ? new URL(urlOrParams) : urlOrParams
+  // A URL of another window, such as that of an iframe, is no instance of the URL here, so instanceof would miss it
+  return 'searchParams' in source ? source.searchParams : source
 }
 
 /**
- * Gives true for true, 1, and yes, false for false, 0, and no, in any case and
- * with spaces around them, and null for every other text
+ * Gives true for true, 1, and yes, false for false, 0, and no, in any case and with spaces around them, and null for
+ * every other text
  */
 export function urlParamToBoolean(
   paramValue: string | null | undefined,
@@ -40,30 +31,31 @@ export function urlParamToBoolean(
   if (paramValue == null) {
     return null
   }
-  paramValue = paramValue.toLowerCase().trim()
-  return paramValue === 'true' || paramValue === '1' || paramValue === 'yes'
-    ? true
-    : paramValue === 'false' || paramValue === '0' || paramValue === 'no'
-      ? false
-      : null
+  const text = paramValue.toLowerCase().trim()
+  if (text === 'true' || text === '1' || text === 'yes') {
+    return true
+  }
+  if (text === 'false' || text === '0' || text === 'no') {
+    return false
+  }
+  return null
 }
 
 /**
- * The number that the whole text writes, when it is a safe integer, or null,
- * so that a text never gives a number that it does not hold
+ * The number that the whole text writes, when it is a safe integer, or null, so that a text never gives a number that
+ * it does not hold
  */
 export function urlParamToInt(
   paramValue: string | null | undefined,
 ): number | null {
   const value = urlParamToFloat(paramValue)
-  // An integer outside the safe integers can differ from the text
-  // of the param, because Number rounds it
-  return value != null && Number.isSafeInteger(value) ? value : null
+  // An integer outside the safe integers can differ from the text of the param, because Number rounds it
+  return Number.isSafeInteger(value) ? value : null
 }
 
 /**
- * The number that the whole text writes, or null for an empty text and for a
- * text that holds anything besides a number
+ * The number that the whole text writes, or null for an empty text, for a text that holds anything besides a number,
+ * and for a number that is too large for JavaScript
  */
 export function urlParamToFloat(
   paramValue: string | null | undefined,
@@ -71,41 +63,40 @@ export function urlParamToFloat(
   if (paramValue == null) {
     return null
   }
-  paramValue = paramValue.trim()
+  const text = paramValue.trim()
   // Number reads an empty text as 0, while an empty param holds no number
-  if (paramValue === '') {
+  if (text === '') {
     return null
   }
-  // Number gives NaN for a text that holds anything besides a number,
-  // while parseFloat would read 1 from 1,5
-  const value = Number(paramValue)
-  return isNaN(value) ? null : value
+  // Number gives NaN for a text that holds anything besides a number, while parseFloat would read 1 from 1,5, and
+  // Infinity for a number that is too large for it, such as 1e1000
+  const value = Number(text)
+  return Number.isFinite(value) ? value : null
 }
 
 export type UrlGetStringsOptions = {
   /**
-   * Compare names ignoring case and every character other than letters,
-   * digits, and _, as a name typed by hand can differ in them
+   * Compare names ignoring case and every character other than letters, digits, and _, as a name typed by hand can
+   * differ in them
    */
   looseNames?: null | boolean
 }
 
 export type UrlGetOptions = UrlGetStringsOptions & {
   /**
-   * Throw on a name that the URL sets more than once, in place of taking its
-   * last value, and on a value that the getter cannot read, in place of null
+   * Throw on a name that the URL sets more than once, in place of taking its last value, and on a value that the getter
+   * cannot read, in place of null
    */
   strict?: null | boolean
 }
 
 /**
- * Like URLSearchParams.get, but takes the last value of a name that the URL
- * sets more than once, which a person who adds the param again expects
- * to apply
+ * Like URLSearchParams.get, but takes the last value of a name that the URL sets more than once, which a person who
+ * adds the param again expects to apply
  */
 export function urlGetString(
   paramName: string,
-  urlOrParams?: null | string | URL | URLSearchParams,
+  urlOrParams?: null | UrlOrParams,
   options?: null | UrlGetOptions,
 ): string | null {
   const values = urlGetStrings(paramName, urlOrParams, options)
@@ -121,19 +112,24 @@ export function urlGetString(
   return values[values.length - 1]
 }
 
-/**
- * Like URLSearchParams.getAll, but null for a name that the URL lacks
- */
+/** Like URLSearchParams.getAll, but null for a name that the URL lacks */
 export function urlGetStrings(
   paramName: string,
-  urlOrParams?: null | string | URL | URLSearchParams,
+  urlOrParams?: null | UrlOrParams,
   options?: null | UrlGetStringsOptions,
 ): string[] | null {
   const params = urlGetParams(urlOrParams)
-  if (!options?.looseNames) {
-    const values = params.getAll(paramName)
-    return values.length === 0 ? null : values
-  }
+  const values = options?.looseNames
+    ? getAllByLooseName(params, paramName)
+    : params.getAll(paramName)
+  return values.length === 0 ? null : values
+}
+
+// Like params.getAll, but compares the names without what looseNames ignores
+function getAllByLooseName(
+  params: URLSearchParams,
+  paramName: string,
+): string[] {
   const normalizedParamName = normalizeParamName(paramName)
   const values: string[] = []
   params.forEach((value, key) => {
@@ -141,15 +137,19 @@ export function urlGetStrings(
       values.push(value)
     }
   })
-  return values.length === 0 ? null : values
+  return values
 }
 
-/**
- * Like urlGetString, but reads the value by urlParamToBoolean
- */
+function normalizeParamName(name: string): string {
+  // Keeps underscores and the letters, marks, and digits of every script. A replace of \W would keep the ASCII ones
+  // alone, so two different names in Cyrillic or another script would become equal
+  return name.replace(/[^\p{L}\p{M}\p{N}_]/gu, '').toLowerCase()
+}
+
+/** Like urlGetString, but reads the value by urlParamToBoolean */
 export function urlGetBoolean(
   paramName: string,
-  urlOrParams?: null | string | URL | URLSearchParams,
+  urlOrParams?: null | UrlOrParams,
   options?: null | UrlGetOptions,
 ): boolean | null {
   const paramValue = urlGetString(paramName, urlOrParams, options)
@@ -163,12 +163,10 @@ export function urlGetBoolean(
   return value
 }
 
-/**
- * Like urlGetString, but reads the value by urlParamToInt
- */
+/** Like urlGetString, but reads the value by urlParamToInt */
 export function urlGetInt(
   paramName: string,
-  urlOrParams?: null | string | URL | URLSearchParams,
+  urlOrParams?: null | UrlOrParams,
   options?: null | UrlGetOptions,
 ): number | null {
   const paramValue = urlGetString(paramName, urlOrParams, options)
@@ -182,12 +180,10 @@ export function urlGetInt(
   return value
 }
 
-/**
- * Like urlGetString, but reads the value by urlParamToFloat
- */
+/** Like urlGetString, but reads the value by urlParamToFloat */
 export function urlGetFloat(
   paramName: string,
-  urlOrParams?: null | string | URL | URLSearchParams,
+  urlOrParams?: null | UrlOrParams,
   options?: null | UrlGetOptions,
 ): number | null {
   const paramValue = urlGetString(paramName, urlOrParams, options)

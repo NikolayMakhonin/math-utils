@@ -1,186 +1,137 @@
+import { AbortError } from '@flemist/abort-controller-fast'
 import { type Page } from 'playwright'
+import { withTimeout } from 'src/common/async/timeout/withTimeout'
 
-/** At least one of `childList`, `attributes`, or `characterData` must be `true` */
+/** The options of a MutationObserver. At least one of childList, attributes, or characterData must be true */
 export type WaitPageStableMutationOptions = {
-  /** Observe child element additions and removals */
+  /** Count the childs that are added to the element or removed from it */
   childList?: null | boolean
-  /** Observe attribute changes */
+  /** Count the changes of the attributes of the element */
   attributes?: null | boolean
-  /** Observe text content changes */
+  /**
+   * Count the edits of text nodes in place, which needs subtree too, because a text node is a descendant.
+   * An assignment to textContent replaces the text node, so it counts as childList
+   */
   characterData?: null | boolean
-  /** Observe all descendants, not just direct children */
+  /** Count the same changes in all descendants of the element too */
   subtree?: null | boolean
-  /** CSS selector of the target element. Default: document.documentElement */
+  /** CSS selector of the element to observe. Default: the root element of the page */
   selector?: null | string
 }
 
+/** The types of entries that a PerformanceObserver observes */
 export type WaitPageStableResourceOptions = {
-  /** Observe resource loading (scripts, images, fonts, fetch, XHR, etc) */
+  /** Count each resource (script, image, font, response of fetch, etc) when it has loaded, not while it loads */
   resource?: null | boolean
-  /** Observe navigation entries */
+  /** Count the end of the load of the page */
   navigation?: null | boolean
-  /** Observe paint entries */
+  /** Count the first paint of the page and the first paint of its content, but no later repaint */
   paint?: null | boolean
-  /** Observe long task entries */
+  /** Count the tasks longer than 50 ms, during which the page cannot react. Only Chromium reports them */
   longTask?: null | boolean
 }
 
 export type WaitPageStableOptions = {
-  /** Milliseconds of no changes before resolving */
+  /** Milliseconds without a change, counted by the clock of the page, which page.clock can pause and move */
   stableTime: number
-  /** Maximum milliseconds to wait before throwing */
+  /**
+   * Milliseconds of the whole wait, longer than stableTime, counted also while the page is busy or its clock is paused
+   */
   timeout: number
-  /** MutationObserver options */
+  /** The changes of the DOM that count. Without it none counts */
   mutation?: null | WaitPageStableMutationOptions
-  /** PerformanceObserver options */
+  /** The events of the page beside its DOM that count, such as a loaded resource. Without it none counts */
   resource?: null | WaitPageStableResourceOptions
 }
 
 /**
- * Resolves once the page has shown no change for stableTime milliseconds,
- * and rejects when that has not happened within timeout milliseconds.
- * A change is what the observers that mutation and resource turn on report,
- * so without both options it resolves after stableTime
+ * Resolves once the page has shown no change for stableTime, and rejects when that has not happened within timeout.
+ * Only what mutation and resource turn on counts as a change, so without both it resolves after stableTime.
+ * A change inside a frame of the page does not count, and a navigation to another document rejects the wait at once
  */
-export function waitPageStable(page: Page, options: WaitPageStableOptions) {
-  const stableTime = options.stableTime
-  const timeout = options.timeout
+export async function waitPageStable(
+  page: Page,
+  { stableTime, timeout, mutation, resource }: WaitPageStableOptions,
+): Promise<void> {
+  // The timers of the page take NaN and a time above their limit for 0, so the wait would resolve at once.
+  // The negation refuses NaN too, and withTimeout checks the limit of timeout
+  if (!(stableTime < timeout)) {
+    throw new RangeError(
+      `[test][waitPageStable] stableTime (${stableTime}) should be < timeout (${timeout})`,
+    )
+  }
+  try {
+    // The timeout runs outside of the page, because page.clock and a busy page stop the timers of the page.
+    // After it, the wait in the page goes on until the page has been stable for stableTime
+    await withTimeout(
+      () => page.evaluate(waitNoChanges, { stableTime, mutation, resource }),
+      { timeout },
+    )
+  } catch (error) {
+    if (error instanceof AbortError) {
+      throw new Error(
+        `[test][waitPageStable] timed out after ${timeout}ms waiting for page to stabilize`,
+        { cause: error },
+      )
+    }
+    throw error
+  }
+}
 
-  const mutation = options.mutation
-    ? {
-        childList: !!options.mutation.childList,
-        attributes: !!options.mutation.attributes,
-        characterData: !!options.mutation.characterData,
-        subtree: !!options.mutation.subtree,
-        selector: options.mutation.selector ?? null,
+/**
+ * Resolves in the page once its observers have reported no change for stableTime.
+ * Playwright sends the source text of the function to the page, so it can use nothing that is declared outside of it
+ */
+function waitNoChanges({
+  stableTime,
+  mutation,
+  resource,
+}: Omit<WaitPageStableOptions, 'timeout'>): Promise<void> {
+  return new Promise(resolve => {
+    const mutationObserver = new MutationObserver(onChange)
+    const performanceObserver = new PerformanceObserver(onChange)
+    let stableTimer = setTimeout(onStable, stableTime)
+
+    function onChange() {
+      clearTimeout(stableTimer)
+      stableTimer = setTimeout(onStable, stableTime)
+    }
+
+    function onStable() {
+      mutationObserver.disconnect()
+      performanceObserver.disconnect()
+      resolve()
+    }
+
+    if (mutation != null) {
+      const selector = mutation.selector ?? ':root'
+      const target = document.querySelector(selector)
+      if (target == null) {
+        throw new Error(`[test][waitPageStable] element not found: ${selector}`)
       }
-    : null
-
-  const resource = options.resource
-    ? {
-        resource: !!options.resource.resource,
-        navigation: !!options.resource.navigation,
-        paint: !!options.resource.paint,
-        longTask: !!options.resource.longTask,
-      }
-    : null
-
-  return page.evaluate(
-    ({ stableTime, timeout, mutation, resource }) => {
-      return new Promise<void>((resolve, reject) => {
-        let dateLastChange = Date.now()
-        let stableTimer: ReturnType<typeof setTimeout> | null = null
-        let timeoutTimer: ReturnType<typeof setTimeout> | null = null
-        const unsubscribes: (() => void)[] = []
-
-        function onChange() {
-          dateLastChange = Date.now()
-        }
-
-        function cleanup() {
-          if (stableTimer != null) {
-            clearTimeout(stableTimer)
-            stableTimer = null
-          }
-          if (timeoutTimer != null) {
-            clearTimeout(timeoutTimer)
-            timeoutTimer = null
-          }
-          for (let i = 0, len = unsubscribes.length; i < len; i++) {
-            unsubscribes[i]()
-          }
-        }
-
-        function check() {
-          const remaining = stableTime - (Date.now() - dateLastChange)
-          if (remaining <= 0) {
-            cleanup()
-            resolve()
-          } else {
-            stableTimer = setTimeout(check, remaining)
-          }
-        }
-
-        if (mutation) {
-          const unsubscribe = subscribeMutationObserver(mutation, onChange)
-          unsubscribes.push(unsubscribe)
-        }
-
-        if (resource) {
-          const unsubscribe = subscribePerformanceObserver(resource, onChange)
-          unsubscribes.push(unsubscribe)
-        }
-
-        stableTimer = setTimeout(check, stableTime)
-
-        timeoutTimer = setTimeout(() => {
-          cleanup()
-          reject(
-            new Error(
-              `[test][waitPageStable] timed out after ${timeout}ms waiting for page to stabilize`,
-            ),
-          )
-        }, timeout)
+      mutationObserver.observe(target, {
+        childList: !!mutation.childList,
+        attributes: !!mutation.attributes,
+        characterData: !!mutation.characterData,
+        subtree: !!mutation.subtree,
       })
+    }
 
-      function subscribeMutationObserver(
-        options: {
-          childList: boolean
-          attributes: boolean
-          characterData: boolean
-          subtree: boolean
-          selector: string | null
-        },
-        onChange: () => void,
-      ): () => void {
-        const target = options.selector
-          ? document.querySelector(options.selector)
-          : document.documentElement
-
-        if (!target) {
-          throw new Error(
-            `[test][waitPageStable] element not found: ${options.selector}`,
-          )
-        }
-
-        const observer = new MutationObserver(onChange)
-
-        observer.observe(target, {
-          childList: options.childList,
-          attributes: options.attributes,
-          characterData: options.characterData,
-          subtree: options.subtree,
-        })
-
-        return () => {
-          observer.disconnect()
-        }
+    if (resource != null) {
+      const entryTypes: string[] = []
+      if (resource.resource) {
+        entryTypes.push('resource')
       }
-
-      function subscribePerformanceObserver(
-        options: {
-          resource: boolean
-          navigation: boolean
-          paint: boolean
-          longTask: boolean
-        },
-        onChange: () => void,
-      ): () => void {
-        const entryTypes: string[] = []
-        if (options.resource) entryTypes.push('resource')
-        if (options.navigation) entryTypes.push('navigation')
-        if (options.paint) entryTypes.push('paint')
-        if (options.longTask) entryTypes.push('longtask')
-
-        const observer = new PerformanceObserver(onChange)
-
-        observer.observe({ entryTypes })
-
-        return () => {
-          observer.disconnect()
-        }
+      if (resource.navigation) {
+        entryTypes.push('navigation')
       }
-    },
-    { stableTime, timeout, mutation, resource },
-  )
+      if (resource.paint) {
+        entryTypes.push('paint')
+      }
+      if (resource.longTask) {
+        entryTypes.push('longtask')
+      }
+      performanceObserver.observe({ entryTypes })
+    }
+  })
 }
