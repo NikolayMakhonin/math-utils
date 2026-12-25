@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { WeakOrMap } from './WeakOrMap'
 
 describe('WeakOrMap perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedGet(key: unknown) {
@@ -44,7 +44,7 @@ describe('WeakOrMap perf', () => {
     }
   }
 
-  // A delete repeated alone would find nothing to delete after its first call, so each delete follows a set
+  // Each call of delete follows a call of set, because without it, only the first one would find something to delete
   function createRepeatedSetDelete(key: unknown) {
     const map = new WeakOrMap<unknown, number>()
     return () => {
@@ -79,11 +79,11 @@ describe('WeakOrMap perf', () => {
       '[test][WeakOrMap] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [4608 +/- 39, 4383 +/- 39, 4536 +/- 67, 4365 +/- 431, 4779 +/- 348, 4932 +/- 39, 18531 +/- 102, 23760 +/- 902]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
-    // Best gc.allocatedInOldGenerationBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 15200 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [4608 +/- 39, 4383 +/- 39, 4536 +/- 67, 4365 +/- 431, 4779 +/- 348, 4932 +/- 39,
+    // 18531 +/- 102, 23760 +/- 902]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // gc.allocatedInOldGenerationBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0,
+    // 15200 +/- 0]
   })
 })

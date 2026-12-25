@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { isWeakKey } from './isWeakKey'
 
 describe('isWeakKey perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(value: unknown) {
@@ -39,9 +39,8 @@ describe('isWeakKey perf', () => {
       '[test][isWeakKey] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [162 +/- 0, 162 +/- 0, 324 +/- 0, 324 +/- 0, 324 +/- 0, 324 +/- 0]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [162 +/- 0, 162 +/- 0, 324 +/- 0, 324 +/- 0, 324 +/- 0, 324 +/- 0]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

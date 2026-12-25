@@ -19,7 +19,7 @@ describe('toPromise', () => {
     await test({ then: 1 })
   })
 
-  it('an object with a then method becomes a promise that calls its then at once and settles as it does', async () => {
+  it('turns an object with a then method into a promise, and calls this method at once', async () => {
     let thenCalls = 0
     const resolved = toPromise<unknown>({
       then(onFulfilled: (value: number) => void) {

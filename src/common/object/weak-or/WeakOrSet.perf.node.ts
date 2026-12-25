@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { WeakOrSet } from './WeakOrSet'
 
 describe('WeakOrSet perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedHas(value: unknown) {
@@ -30,7 +30,7 @@ describe('WeakOrSet perf', () => {
     }
   }
 
-  // A delete repeated alone would find nothing to delete after its first call, so each delete follows an add
+  // Each call of delete follows a call of add, because without it, only the first one would find something to delete
   function createRepeatedAddDelete(value: unknown) {
     const set = new WeakOrSet<unknown>()
     return () => {
@@ -63,11 +63,9 @@ describe('WeakOrSet perf', () => {
       '[test][WeakOrSet] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [4509 +/- 0, 4212 +/- 0, 4824 +/- 77, 4563 +/- 0, 19971 +/- 140, 22896 +/- 938]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
-    // Best gc.allocatedInOldGenerationBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 12000 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [4509 +/- 0, 4212 +/- 0, 4824 +/- 77, 4563 +/- 0, 19971 +/- 140, 22896 +/- 938]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // gc.allocatedInOldGenerationBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 12000 +/- 0]
   })
 })

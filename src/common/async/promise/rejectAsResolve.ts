@@ -9,9 +9,9 @@ class ThenableRejected implements PromiseLike<never> {
     this.#reason = reason
   }
 
-  /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion -- The promise that
-     adopts this thenable calls its then with both of its resolving functions and ignores the result, while PromiseLike
-     types then as returning a PromiseLike and onrejected as optional */
+  /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion -- By the type
+     PromiseLike, the method then() has to return a PromiseLike, and its argument reject can be missing. But a promise
+     that is resolved with this object always passes both arguments and ignores what then() returns */
   then(_: unknown, reject?: null | ((reason: unknown) => unknown)): any {
     void reject!(this.#reason)
   }
@@ -21,9 +21,10 @@ class ThenableRejected implements PromiseLike<never> {
 // see: https://stackoverflow.com/questions/72727907/promise-reject-is-very-slow-on-node-js-18
 // see: https://github.com/nodejs/node/issues/43655
 /**
- * Like reject(reason) of a promise executor, but resolves the promise with a thenable that rejects,
- * to prevent the GC hang of Node.js on mass rejections;
- * fixed in Node.js >=20.15.0, browsers are not affected
+ * Rejects a promise with `reason`, as the function reject of its executor does, but by the function resolve of the
+ * executor. It resolves the promise with an object whose then method rejects.
+ * In Node.js before 20.15.0, very many calls of reject make the garbage collector hang, and this function prevents it.
+ * Browsers do not have this defect
  */
 export function rejectAsResolve(
   resolve: (value: PromiseLike<never>) => void,
@@ -35,9 +36,10 @@ export function rejectAsResolve(
 // see: https://stackoverflow.com/questions/72727907/promise-reject-is-very-slow-on-node-js-18
 // see: https://github.com/nodejs/node/issues/43655
 /**
- * Like Promise.reject(reason), but resolves the promise with a thenable that rejects,
- * to prevent the GC hang of Node.js on mass rejections;
- * fixed in Node.js >=20.15.0, browsers are not affected
+ * Gives a promise that rejects with `reason`, as Promise.reject(reason) does, but resolves this promise with an
+ * object whose then method rejects.
+ * In Node.js before 20.15.0, very many calls of Promise.reject make the garbage collector hang, and this function
+ * prevents it. Browsers do not have this defect
  */
 export function promiseRejected(reason?: unknown): Promise<never> {
   return Promise.resolve(new ThenableRejected(reason))

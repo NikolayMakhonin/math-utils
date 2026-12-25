@@ -8,29 +8,30 @@ import { waitMicrotasks } from './waitMicrotasks'
 
 export type WaitClockTimeMockOptions = {
   /**
-   * The longest time that the clock goes on from the call, a finite number of milliseconds. The wait ends then, but
-   * with a promise that is still pending it goes on until the promise settles, while the clock stands still.
-   * Default: no limit
+   * How many milliseconds the clock moves at most, a finite number. When it has moved so far, it stops, and the wait
+   * ends. But if a promise is given and is still pending then, the wait goes on until the promise settles, while the
+   * clock stands still. Default: no limit
    */
   timeout?: null | number
   /**
-   * What runs before each step of the clock:
-   * - null, the default - every microtask, because the wait lets a macrotask run
-   * - an integer >= 1 - the microtasks that run during this number of `await Promise.resolve().then(...)`. It is
-   *   faster, but macrotasks, such as input and output or the timeout of a test, run only when no timer of the clock is
-   *   left
+   * How long the wait lets other code run before each step of the clock.
+   * With null, the default, it waits for a later macrotask, so all microtasks run before the step.
+   * With an integer >= 1, it makes this number of `await Promise.resolve().then(...)`. That is faster, but microtasks
+   * that need more time run after the step. And macrotasks, such as input and output or the timeout of a test, run only
+   * when the clock has no timer left
    */
   awaitsPerIteration?: null | number
 }
 
 /**
- * Lets the time of the clock pass until none of its timers is left, without waiting for real time: it moves the clock
- * to each next timer and lets microtasks run before each step, as awaitsPerIteration sets. Timers that are due at the
- * same time run in one step, without microtasks between them, unlike the timers of a platform.
- * With a promise, it ends when the promise settles, and settles as the promise does.
- * With an abort signal, it resolves when the signal aborts
+ * Moves the clock from one timer to the next until no timer is left, without waiting for real time. Before each step,
+ * it lets other code run, as awaitsPerIteration sets.
+ * If a promise is given, the wait ends when this promise settles, and settles in the same way.
+ * If an abort signal is given, the wait also ends when the signal aborts, and resolves.
+ * All timers that are due at one time run in one step. No microtask runs between them, while a browser and Node.js run
+ * the microtasks after each timer
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Without this default, a promise typed any would give unknown, which a typed variable of a caller does not take
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Without this default, a promise of the type `any` would give a result of the type `unknown`, which does not fit a typed variable of the caller
 export async function waitClockTimeMock<T = any>(
   clockTimeMock: ClockTimeMock,
   promise: PromiseLike<T>,
@@ -86,8 +87,9 @@ export async function waitClockTimeMock(
     if (timeNext != null) {
       clockTimeMock.setValue(timeNext)
     }
-    // Without a time to go to, the promise waits for something other than the clock, such as input and output. Only a
-    // macrotask lets that happen, and lets the timeout of a test end a promise that never settles
+    // If the clock has no time to move to, the promise waits for something else, such as input and output. This happens
+    // only in macrotasks, so the next wait has to let them run. The timeout of a test needs them too, if the promise
+    // never settles
     isClockIdle = timeNext == null
   }
   /* eslint-enable no-await-in-loop */
@@ -95,7 +97,7 @@ export async function waitClockTimeMock(
 
 function checkOptions(options: undefined | null | WaitClockTimeMockOptions) {
   const { awaitsPerIteration, timeout } = options ?? {}
-  // Without an await, the loop would let no other code run and could never end
+  // With 0, the loop of waitClockTimeMock would have no await. It would let no other code run and could never end
   if (
     awaitsPerIteration != null &&
     !(Number.isInteger(awaitsPerIteration) && awaitsPerIteration >= 1)

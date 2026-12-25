@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { isPlainObject } from './isPlainObject'
 
 describe('isPlainObject perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(value: unknown) {
@@ -30,7 +30,7 @@ describe('isPlainObject perf', () => {
         createRepeatedCall(null),
         createRepeatedCall(1),
         createRepeatedCall('value'),
-        // An object and an array as the JSON helpers of the library get them
+        // An object and an array out of JSON.parse, as JSON data has them
         createRepeatedCall(JSON.parse('{"a": 1}')),
         createRepeatedCall(JSON.parse('[1]')),
         createRepeatedCall({ __proto__: null }),
@@ -41,10 +41,9 @@ describe('isPlainObject perf', () => {
       '[test][isPlainObject] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [405 +/- 0, 567 +/- 0, 621 +/- 0, 4617 +/- 0, 4536 +/- 0, 4563 +/- 67, 4536 +/- 67]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [405 +/- 0, 567 +/- 0, 621 +/- 0, 4617 +/- 0, 4536 +/- 0, 4563 +/- 67, 4536 +/- 67]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 
   class Item {

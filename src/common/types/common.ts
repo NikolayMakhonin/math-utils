@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- An object type of any shape must fit this type, interfaces and
-   class instances included, which a record of any accepts, while Record<string, unknown> rejects them, since they have
-   no index signature */
+/* eslint-disable @typescript-eslint/no-explicit-any -- Every object has to fit this type, also an instance of a class
+   and an object typed by an interface. Record<string, unknown> refuses these two, because they have no index
+   signature */
 export type Obj = Record<string, any>
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -32,9 +32,9 @@ export type Func<This, Args extends unknown[], Result> = (
   ...args: Args
 ) => Result
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- Every function must fit this type, and every call of such a
-   value must type-check, which any alone gives: parameters of unknown reject a function with typed parameters, and
-   parameters of never allow no call */
+/* eslint-disable @typescript-eslint/no-explicit-any -- Every function has to fit this type, and every call of a value
+   of this type has to pass the type check. Only the type `any` for the parameters gives both. With `unknown`, a
+   function with typed parameters does not fit, and with `never`, no call passes */
 export type FuncAny = Func<any, any[], any>
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

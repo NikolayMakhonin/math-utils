@@ -93,7 +93,7 @@ describe('randomInt', () => {
     expect(randomInt(new RandomFixed(0), -3, 0)).toBe(-3)
   })
 
-  it('stays below toExclusive at RANDOM_MAX', () => {
+  it('stays below toExclusive also for the largest number that Random gives', () => {
     const rnd = new RandomFixed(RANDOM_MAX)
     expect(randomInt(rnd, 3)).toBe(2)
     expect(randomInt(rnd, 2 ** 40, 2 ** 40 + 1)).toBe(2 ** 40)
@@ -147,7 +147,7 @@ describe('randomIndexWeighted', () => {
     expect(randomIndexWeighted(new RandomFixed(RANDOM_MAX), [1, 3])).toBe(1)
   })
 
-  it('never selects a zero weight', () => {
+  it('never gives an index with the weight 0', () => {
     // The largest value of Math.random(), which comes nearest to the sum of the weights
     const rnd = new RandomFixed(1 - 2 ** -53)
     expect(randomIndexWeighted(rnd, [0.1, 0.2, 0.3, 0])).toBe(2)
@@ -333,11 +333,11 @@ describe('randomEnum', () => {
     expect(values).toEqual(expected)
   }
 
-  it('gives each value of an enum, and no name of a numeric one', () => {
+  it('gives each value of a numeric enum, and none of its names', () => {
     testValues([0, 1, 2])
   })
 
-  it('predicate', () => {
+  it('gives only the values for which predicate returns true', () => {
     testValues([1, 2], value => value !== NumericEnum.A)
   })
 

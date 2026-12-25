@@ -439,7 +439,7 @@ function checkDelayTiming(
   }
 }
 
-describe('withRetry', { timeout: 7 * 60 * 60 * 1000 }, () => {
+describe('withRetry', () => {
   it('variants', async () => {
     await testVariants({
       maxRetriesMax: Array.from({ length: 11 }, (_, i) => i),

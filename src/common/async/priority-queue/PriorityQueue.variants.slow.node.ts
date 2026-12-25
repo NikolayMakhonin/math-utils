@@ -202,9 +202,9 @@ function compareAddTime(a: Action, b: Action): number {
 
 /** The call whose turn comes next in a queue that is free from timeFree on */
 function getNextCall(waiting: Set<Call>, timeFree: number): Call {
-  // eslint-disable-next-line sonarjs/reduce-initial-value -- calcExpectedEvents stops once waiting is empty
+  // eslint-disable-next-line sonarjs/reduce-initial-value -- The function calcExpectedEvents stops once the set `waiting` is empty
   return [...waiting].reduce((a, b) => {
-    // The set keeps the order in which the calls came, so a is always the earlier one
+    // The set keeps the order in which the calls came, so `a` is always the earlier one
     const timeA = Math.max(timeFree, a.timeReady)
     const timeB = Math.max(timeFree, b.timeReady)
     const isFirst =

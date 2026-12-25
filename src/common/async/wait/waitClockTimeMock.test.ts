@@ -133,7 +133,8 @@ describe('waitClockTimeMock', () => {
       expect(times).toEqual([6, 11, 16])
       expect(clockTimeMock.value()).toBe(16)
 
-      // No timer resolves this promise, so the clock goes to the end of the timeout, and the wait goes on without it
+      // No timer resolves this promise. So the clock moves to the end of the timeout and stops there, while the wait
+      // goes on
       const { promise, resolve } = new ManualPromise<string>()
       const result = waitClockTimeMock(clockTimeMock, promise, {
         timeout: 12,
@@ -162,7 +163,8 @@ describe('waitClockTimeMock', () => {
     for (const awaitsPerIteration of [1, 2, 3]) {
       for (const awaitsLateCount of [0, 1]) {
         const awaitsCount = awaitsPerIteration + awaitsLateCount
-        // The time that a timer adds when it is set before the wait ends
+        // A timer that the code creates before the wait ends moves the clock by 5. A timer that it creates later does
+        // not move the clock
         const duration = awaitsLateCount === 0 ? 5 : 0
 
         const clockFirstStep = new ClockTimeMock()
@@ -182,7 +184,7 @@ describe('waitClockTimeMock', () => {
 
   it('with awaitsPerIteration, a promise that settles through a macrotask ends the wait', async () => {
     const clockTimeMock = new ClockTimeMock()
-    // A timer of the platform runs as a macrotask, which no timer of the clock gives
+    // A timer of the platform resolves the promise in a macrotask, while the clock has no timer
     const promise = new Promise<number>(resolve => {
       setTimeout(() => resolve(1), 0)
     })
@@ -192,12 +194,13 @@ describe('waitClockTimeMock', () => {
     expect(result).toBe(1)
   })
 
-  it('runs also the timers that timers and microtasks set', async () => {
+  it('runs also the timers that other timers and microtasks create', async () => {
     const clockTimeMock = new ClockTimeMock()
     let timersCount = 0
     let leavesCount = 0
     let timeMax = 1
-    // The nodes of an odd level are timers, those of an even level microtasks
+    // Creates a tree of timers and microtasks. On an odd level, each node is a timer, on an even one a microtask, and
+    // each of them creates its child nodes when it runs
     function addNodes(level: number, countPerLevel: number) {
       if (level === 0) {
         leavesCount++
@@ -209,7 +212,7 @@ describe('waitClockTimeMock', () => {
             addNodes(level - 1, countPerLevel)
           })
         } else {
-          // The timers are due in another order than they are set
+          // The timeouts differ, so that the timers do not run in the order in which the test creates them
           timersCount++
           const timeout = (timersCount * 37) % 100
           timeMax = Math.max(timeMax, clockTimeMock.value() + timeout)

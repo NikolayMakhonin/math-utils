@@ -12,7 +12,7 @@ export type FsStats = {
   isCharacterDevice: boolean
   isFIFO: boolean
   isSocket: boolean
-  /** The device that holds the entry; dev and ino together tell entries apart */
+  /** The number of the device that holds the entry. Only dev and ino together tell entries apart */
   dev: number
   /** The inode number, unique among the entries of one device */
   ino: bigint
@@ -38,15 +38,15 @@ export type FsStats = {
 
 export type FsStatsOptions = {
   /**
-   * With true, the stats of the entry that a symbolic link points to, as fs.stat gives;
-   * otherwise the stats of the link itself, as fs.lstat gives
+   * For a symbolic link, gives the stats of the entry that the link points to, as fs.stat does. Without this option, it
+   * gives the stats of the link itself, as fs.lstat does
    */
   followLinks?: null | boolean
 }
 
 /**
- * Like fs.promises.lstat, or fs.promises.stat with followLinks, but gives FsStats. Rejects when a value is too large for
- * the exact Number that FsStats holds
+ * Like fs.promises.lstat, or fs.promises.stat with followLinks, but gives FsStats. Rejects when a value is too large
+ * for the exact Number that FsStats holds
  */
 export async function fsStats(
   path: fs.PathLike,

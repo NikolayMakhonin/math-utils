@@ -2,8 +2,9 @@ import { deepEqualJsonLike } from './deepEqualJsonLike'
 
 /**
  * Like deepEqualJsonLike, but for two Maps whose values are JSON data. A key with a null or undefined value counts as
- * an absent key, and a value that JSON cannot hold exactly throws in the same cases.
- * The keys are compared as Map compares them, so an object equals only itself as a key
+ * an absent key. For a value that JSON cannot hold exactly, it throws in the same cases as deepEqualJsonLike.
+ * The keys are compared as Map compares them, so an object equals only itself as a key.
+ * In place of a Map, null and undefined are equal to each other, but not to an empty Map
  */
 export function deepEqualJsonLikeMap<Key, Value>(
   a: ReadonlyMap<Key, Value> | null | undefined,
@@ -15,13 +16,13 @@ export function deepEqualJsonLikeMap<Key, Value>(
   if (a === b) {
     return true
   }
-  // The larger map goes first. It holds a key that the other map lacks, and the loop ends at this key, unless its value
-  // is null
+  // The larger map goes first, because it holds a key that the smaller one lacks. The loop below ends at this key,
+  // unless its value is null
   if (a.size < b.size) {
     return deepEqualJsonLikeMap(b, a)
   }
 
-  // The values of a that have an equal one in b. A null value is left out, because b can lack its key
+  // How many keys of `a` have an equal value in `b`. A key with a null value is not counted, because `b` can lack it
   let equalCount = 0
   for (const [key, value] of a) {
     if (!deepEqualJsonLike(value, b.get(key))) {
@@ -31,11 +32,11 @@ export function deepEqualJsonLikeMap<Key, Value>(
       equalCount++
     }
   }
-  // A count equal to b.size leaves no key in b that a lacks
+  // If equalCount is b.size, `a` has every key of `b`, so nothing is left to compare
   return equalCount === b.size || deepEqualMissingKeys(a, b)
 }
 
-// Compares the values of b at the keys that a lacks with null, because an absent key counts as a null value
+// Compares with null the values of `b` at the keys that `a` lacks, because an absent key counts as a null value
 function deepEqualMissingKeys<Key, Value>(
   a: ReadonlyMap<Key, Value>,
   b: ReadonlyMap<Key, Value>,

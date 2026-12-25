@@ -141,7 +141,7 @@ export class PriorityQueue implements IPriorityQueue, IPriorityQueueRunTask {
   }
 }
 
-// A call of run or runTask
+// One call of the method run or runTask
 type QueueItem<T> = {
   readonly priority: Priority | null | undefined
   readonly callNumber: number

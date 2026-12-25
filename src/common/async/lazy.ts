@@ -13,13 +13,13 @@ export interface ILazy<T = void> {
 
 type PersistOptions = {
   /**
-   * Keeps the value of func, so that every later run returns it without calling func.
-   * Without it, a run calls func again once the previous call has ended
+   * Keeps the value of func, so that every later run returns it without calling func. Without this option, a run calls
+   * func again once the previous call has ended
    */
   persistValue?: null | boolean
   /**
-   * Keeps the error of func, thrown or rejected, so that every later run fails with it
-   * without calling func. Without it, the run after a failed one calls func again
+   * Keeps the error of func, thrown or rejected, so that every later run fails with it without calling func. Without
+   * this option, the run after a failed one calls func again
    */
   persistError?: null | boolean
 }
@@ -30,7 +30,8 @@ export type LazyOptions<T> = PersistOptions & {
 
 /**
  * Calls func when a run needs it, and gives what func gives. While a promise of func is pending, every run gives that
- * one promise and calls nothing. The options tell what stays for the runs after it
+ * one promise and does not call func. The options persistValue and persistError tell whether the later runs give the
+ * same value or error, or call func again
  */
 export class Lazy<T = void> implements ILazy<T> {
   readonly #options: LazyOptions<T>
@@ -62,8 +63,8 @@ export class Lazy<T = void> implements ILazy<T> {
   }
 
   /**
-   * Makes the next runs give value, as if func had given it, so the error of a promise stays only with persistError.
-   * A run that is pending gives its own result to its callers, and value stays after it. Throws without persistValue
+   * Makes the next runs give value, as if func had given it. If a run is pending at the moment of the call, its callers
+   * still get the result of func. Throws if persistValue is off
    */
   set(value: PromiseOrValue<T>): void {
     if (!this.#options.persistValue) {
@@ -117,7 +118,7 @@ export class LazyWithId<Id, Result = void> implements ILazyWithId<Id, Result> {
     return keepValueByOptions(keptResults, id, value, this.#options)
   }
 
-  /** Like set of Lazy, for the runs of id */
+  /** Like the method set of Lazy, but for the runs of this id */
   set(id: Id, value: PromiseOrValue<Result>): void {
     if (!this.#options.persistValue) {
       throw new Error(
@@ -149,8 +150,9 @@ interface IKeptResults<Id, T> {
 // A value, a promise until it ends, a rejected promise, which persistError keeps, or a ResultOnRun
 type KeptResult<T> = PromiseOrValue<T> | ResultOnRun<T>
 
-// A result that only a run can give: it throws the error that func threw, or takes a promise given to set. A class
-// tells it apart from every value of func, which can be a function too
+// A result that a run makes by calling get. This throws the error that func threw, or takes the promise that was given
+// to the method set. It is a class, so that instanceof tells it apart from every value of func. A plain function in its
+// place would not do, because func can give a function as its value
 class ResultOnRun<T> {
   readonly get: () => PromiseOrValue<T>
 
@@ -207,9 +209,10 @@ function setValueOfNextRuns<Id, T>(
   }
 }
 
-// The next run takes the promise like a promise of func, which makes a new promise in keepPromiseThenResult. Nobody
-// would hold that new promise here, so its error would be reported as an unhandled rejection, also when the caller of
-// set handles the error of its own promise
+// Leaves it to the next run to take the promise like a promise of func. To take it means to make a second promise from
+// it, in keepPromiseThenResult. If the method set did this itself, nobody would hold the second promise until a run
+// comes. An error would then be reported as an unhandled rejection, even if the caller of the method handles the error
+// of the first promise
 function leavePromiseToNextRun<Id, T>(
   keptResults: IKeptResults<Id, T>,
   id: Id,
@@ -245,8 +248,8 @@ function keepValueByOptions<Id, T>(
   return value
 }
 
-// Keeps the promise until it ends, and after that its value or its error as options tell. The id can have another
-// result by then, from a call of set, which has to stay
+// Keeps the promise until it ends, and after that its value or its error, as the options tell. If a call of the method
+// set has given the id another result in the meantime, that result has to stay
 function keepPromiseThenResult<Id, T>(
   keptResults: IKeptResults<Id, T>,
   id: Id,
@@ -256,7 +259,8 @@ function keepPromiseThenResult<Id, T>(
   const promise = promiseSource.then(
     value => {
       if (!options.persistValue) {
-        // Set throws without persistValue, so the id still has this promise
+        // The id still has this promise, because only the method set could replace it, and set throws without
+        // persistValue
         keptResults.delete(id)
       } else if (keptResults.get(id) === promise) {
         keptResults.set(id, value)

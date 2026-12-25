@@ -2,7 +2,8 @@ import type { PromiseLikeOrValue } from 'src/common/types/common'
 import type { ValueState } from './ValueState'
 
 /**
- * The fields of a ValueState. They are independent, so a state can hold a value beside a new load and beside an error
+ * The fields of a ValueState. They are independent, so a state can keep its value while a new one loads, and also after
+ * a load that failed
  */
 export interface IValueState<TValue> {
   value?: TValue
@@ -33,8 +34,8 @@ export type OfValueStateOrValues<T> = {
   [K in keyof T]: OfValueStateOrValue<T[K]>
 }
 /**
- * Like update of a store: replaces a value of type Current by the result of updater, which it calls with that value
- * before it returns
+ * A function like the method update of a Svelte store. Before it returns, it calls updater with the value that the
+ * store holds, of the type Current, and puts the result of updater into the store
  */
 export type ValueStateUpdater<T, Current = T> = (
   updater: (value: Current) => T,

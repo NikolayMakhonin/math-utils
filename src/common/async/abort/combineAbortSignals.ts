@@ -12,17 +12,18 @@ type AbortCallback<This> = (
 /** The class of the signals that combineAbortSignals gives */
 export class AbortSignalCombined implements IAbortSignalFast {
   readonly #abortSignals: IAbortSignalFast[] = []
-  // The first of #abortSignals that was found aborted, which gives the reason from then on
+  // The signal that gives the reason. The first check that finds an aborted signal puts it here, and then it stays
   #abortedSignal: IAbortSignalFast | null = null
-  // Created by the first subscribe, because many combined signals are only checked
+  // Created by the first call of subscribe, because many combined signals never get a callback, when code only reads
+  // whether they are aborted
   #callbacks: Set<AbortCallback<this>> | null = null
-  // The subscriptions to #abortSignals, while there are callbacks
+  // The functions that end the subscriptions to #abortSignals, an empty list while there are no callbacks
   #unsubscribes: IUnsubscribe[] = []
 
   constructor(...abortSignals: (IAbortSignalFast | null | undefined)[]) {
     for (let i = 0, len = abortSignals.length; i < len; i++) {
       const abortSignal = abortSignals[i]
-      // Each signal once, because it would throw for the second subscription of the same callback
+      // Takes each signal once, because a signal throws when the same callback subscribes to it a second time
       if (abortSignal != null && !this.#abortSignals.includes(abortSignal)) {
         this.#abortSignals.push(abortSignal)
       }
@@ -60,7 +61,8 @@ export class AbortSignalCombined implements IAbortSignalFast {
       this.#subscribeAll(callbacks)
     }
 
-    // A second call of the unsubscribe does nothing, because it could end a later subscription of the same callback
+    // A second call of the returned function must do nothing, because it could end a later subscription of the same
+    // callback
     let unsubscribed = false
     return () => {
       if (unsubscribed) {
@@ -112,9 +114,12 @@ export class AbortSignalCombined implements IAbortSignalFast {
 }
 
 /**
- * Like AbortSignal.any(), but for IAbortSignalFast, and it leaves out null and undefined. If several signals abort before
- * anybody uses the combined one, its reason is that of the first of them in the order of the arguments. The signals hold
- * no reference to a combined signal without callbacks, so it needs no cleanup
+ * Like AbortSignal.any(), but for signals of the type IAbortSignalFast. It ignores null and undefined, and without any
+ * signal, the combined signal never aborts.
+ * If several signals abort before code reads the combined signal or subscribes to it, the reason is that of the first
+ * of them in the order of the arguments.
+ * The given signals hold a reference to the combined signal only while it has callbacks. So a combined signal without
+ * callbacks needs no cleanup
  */
 export function combineAbortSignals(
   ...abortSignals: (IAbortSignalFast | null | undefined)[]

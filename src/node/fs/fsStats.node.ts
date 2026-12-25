@@ -96,7 +96,7 @@ describe('fsStats', () => {
     expect((await test(pathToFileURL(DIR_TMP))).ino).toBe(ino)
   })
 
-  it('gives each kind of an entry by the member of its name', async () => {
+  it('sets only the member for the kind of the entry to true, such as isFIFO for a FIFO', async () => {
     for (const kind of KINDS) {
       mockStats(stats => {
         for (const name of KINDS) {

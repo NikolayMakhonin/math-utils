@@ -11,9 +11,9 @@ export type TruncateStringOptions = {
 }
 
 /**
- * Cuts str to at most maxLength code units. A null or undefined maxLength sets no limit,
- * and a null or undefined str gives null.
- * The ellipsis and the truncated length are omitted when they do not fit.
+ * Cuts str, so that the result has at most maxLength code units, the ellipsis and the truncated length included. If the
+ * options ask for more than fits into maxLength, the result has neither of these two.
+ * A null or undefined maxLength sets no limit, and a null or undefined str gives null.
  * A surrogate pair is never cut in half. Throws for a maxLength below 0 or NaN
  */
 export function truncateString(
@@ -67,8 +67,8 @@ function cutString(
 }
 
 /**
- * The first length code units of str, or the last ones when fromStart is set.
- * A surrogate pair cut by the boundary is dropped entirely, because half of it is a broken char
+ * Gives the first `length` code units of `str`, or the last ones if fromStart is true. If the cut would go through a
+ * surrogate pair, it drops the whole pair, because half of it is a broken character
  */
 function sliceSurrogateSafe(
   str: string,

@@ -628,7 +628,7 @@ function checkExecTiming(
   }
 }
 
-describe('TaskRepeated', { timeout: 7 * 60 * 60 * 1000 }, () => {
+describe('TaskRepeated', () => {
   it('variants', async () => {
     await testVariants({
       executionDuration: [0, 1, 3, 5],

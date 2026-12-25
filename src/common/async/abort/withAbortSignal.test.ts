@@ -31,7 +31,7 @@ describe('withAbortSignal', () => {
     await result
   })
 
-  it('a signal that is already aborted throws without calling func and onAbort', () => {
+  it('throws the reason of a signal that is aborted already, and calls neither func nor onAbort', () => {
     const abortController = new AbortControllerFast()
     abortController.abort(new Error('reason'))
     const calls: string[] = []
@@ -49,7 +49,7 @@ describe('withAbortSignal', () => {
     expect(calls).toEqual([])
   })
 
-  it('takes onAbort without a signal, and a signal without onAbort that aborts while func runs', async () => {
+  it('gives the result of func also with onAbort but no signal, and if a signal aborts during func and there is no onAbort', async () => {
     const reasons: unknown[] = []
     expect(
       withAbortSignal({
@@ -72,7 +72,7 @@ describe('withAbortSignal', () => {
     expect(reasons).toEqual([])
   })
 
-  it('runs calls at the same time with one onAbort, and calls it for each of them', async () => {
+  it('an onAbort that two calls share at the same time runs once for each of them', async () => {
     const abortController = new AbortControllerFast()
     const abortSignal = abortController.signal
     const reasons: unknown[] = []
@@ -97,7 +97,7 @@ describe('withAbortSignal', () => {
     expect(await result2).toBe(3)
   })
 
-  it('stops calling onAbort once func ends, also after a throw', async () => {
+  it('does not call onAbort for an abort after the end of func, also if func has thrown', async () => {
     const abortController = new AbortControllerFast()
     const abortSignal = abortController.signal
     const reasons: unknown[] = []
@@ -126,7 +126,7 @@ describe('withAbortSignal', () => {
     expect(reasons).toEqual([])
   })
 
-  it('reads a thenable as await does, also one whose then returns nothing', async () => {
+  it('reads a thenable as await does, also if its then method returns nothing', async () => {
     function thenable() {
       return {
         then(onFulfilled: (value: number) => void) {

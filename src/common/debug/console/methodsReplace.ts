@@ -1,7 +1,8 @@
 /**
- * Replaces the given methods of target by calls of handler. Returns a function that ends the replacement.
- * All replacements of the same methods must get the same array replacements, which is empty at first. Then they can
- * overlap and end in any order
+ * Replaces the methods of target whose names are in the list `names`, so that a call of any of them calls handler
+ * instead. Returns a function that ends the replacement.
+ * Several replacements can overlap and end in any order. For this, all calls of this function for the same methods have
+ * to pass the same array in the argument `replacements`. The array has to be empty before the first of these calls
  */
 export function methodsReplace<Name extends string>(
   target: Methods<Name>,
@@ -14,7 +15,7 @@ export function methodsReplace<Name extends string>(
   for (let i = 0, len = names.length; i < len; i++) {
     const name = names[i]
     methodsReplaced[name] = target[name]
-    // Reads the method at each call, because the end of the replacement before this one changes it
+    // Reads methodsReplaced at each call, because the end of the replacement before this one puts another method there
     methodsPrev[name] = (...args) => {
       methodsReplaced[name].apply(target, args)
     }
@@ -29,7 +30,8 @@ export function methodsReplace<Name extends string>(
     if (index < 0) {
       return
     }
-    // The methods of this replacement stand in target, or among those that the next replacement puts back
+    // The methods of the last replacement stand in target. Those of an earlier one stand in the list of methods that
+    // the next replacement has replaced and puts back at its end
     const isLast = index === replacements.length - 1
     const holder = isLast ? target : replacements[index + 1]
     for (let i = 0, len = names.length; i < len; i++) {
@@ -42,11 +44,14 @@ export function methodsReplace<Name extends string>(
 
 export type Methods<Name extends string> = Record<
   Name,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- A method that takes a boolean does not fit unknown
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- With unknown[], a method with a typed argument would not fit, such as console.assert with its boolean
   (...args: any[]) => void
 >
 
-/** Gets each call of a replaced method: its name, its arguments, and the methods from before the replacement */
+/**
+ * Runs in place of a replaced method. It gets the name and the arguments of this method, and in methodsPrev the methods
+ * from before the replacement
+ */
 type MethodsReplaceHandler<Name extends string> = (
   methodsPrev: Methods<Name>,
   name: Name,

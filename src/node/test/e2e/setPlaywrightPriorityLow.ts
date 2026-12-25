@@ -1,12 +1,12 @@
 import { exec, ExecError } from 'src/node/process/exec'
 
 /**
- * Like Set priority > Low of the Task Manager of Windows, for all processes of the browsers that Playwright has
- * installed into its default folder, so that tests in them slow down the other work on the computer less.
- * In other systems it does nothing.
- * It lowers the processes that run at the moment of the call. A page opened later can run in a new process of the
- * normal priority, so call it again after a new page.
- * When it fails, it prints a warning and resolves
+ * Gives the low priority of Windows to all processes of the browsers that Playwright has installed into its default
+ * folder, so that tests in these browsers slow down the other work on the computer less. In other systems, it does
+ * nothing.
+ * It changes only the processes that run at the moment of the call. A page that is opened later can run in a new
+ * process with the normal priority, so call the function again after each new page.
+ * If it fails, it prints a warning and resolves
  */
 export async function setPlaywrightPriorityLow() {
   if (process.platform !== 'win32') {

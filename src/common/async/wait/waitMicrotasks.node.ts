@@ -18,7 +18,7 @@ describe('waitMicrotasks', () => {
     expect(getPortsCount()).toBe(portsCount)
   })
 
-  it('opens one message channel for all waits without setImmediate', async () => {
+  it('on a platform without setImmediate, all waits share one message channel', async () => {
     vi.stubGlobal('setImmediate', undefined)
     await waitMicrotasks()
     const portsCount = getPortsCount()

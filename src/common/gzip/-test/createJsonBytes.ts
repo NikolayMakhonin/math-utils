@@ -13,8 +13,8 @@ const WORDS = [
 ]
 
 /**
- * Like a value that a cache keeps in gzip: the bytes that TextEncoder makes of a JSON text of random items, at least
- * minLength characters long; equal seeds give equal bytes
+ * Gives the UTF-8 bytes of a JSON text with random items, like the data that a cache stores in gzip. The text is at
+ * least minLength characters long. The same arguments always give the same bytes
  */
 export function createJsonBytes(seed: number, minLength: number): Uint8Array {
   const rnd = new Random(seed)

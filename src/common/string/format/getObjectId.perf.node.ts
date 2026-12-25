@@ -12,7 +12,7 @@ describe('getObjectId perf', () => {
     getObjectId(obj)
     OBJECTS_WITH_ID.push(obj)
   }
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   it('getObjectId on objects that have an id, and on new objects, created in the measured loop', () => {
@@ -44,9 +44,9 @@ describe('getObjectId perf', () => {
       '[test][getObjectId] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1917 +/- 0, 10612 +/- 3340]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval, the new objects of the test:
-    // [0 +/- 0, 3200 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1917 +/- 0, 10612 +/- 3340]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 3200 +/- 0]
+    // The 3200 bytes are the new objects that the second function creates for its calls
   })
 })

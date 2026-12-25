@@ -12,10 +12,10 @@ describe('fixStackTrace perf', () => {
     const throwingValue = fixStackTrace(() => {
       throw 'reason'
     })
-    // The callers use the value or the error of each call
+    // The test puts the value or the error of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
-    // Vitest sets Error.prepareStackTrace to map every stack through its source maps, which a bundle does not run, and
-    // which made a call of getStackTrace about 5 times as slow
+    // Vitest sets Error.prepareStackTrace to map every stack through its source maps, which a bundle does not do. This
+    // mapping made a call of getStackTrace about 5 times as slow
     const { prepareStackTrace } = Error
     Error.prepareStackTrace = undefined
     try {
@@ -24,8 +24,7 @@ describe('fixStackTrace perf', () => {
         timeGc: 1000,
         funcs: [
           () => {},
-          // A call captures the stack of its frames, which lasts many steps of the counter, so each measured function
-          // makes one call
+          // One call lasts many steps of the counter that measures the time, so each measured function makes only one
           () => {
             output = returning(1)
           },
@@ -49,8 +48,10 @@ describe('fixStackTrace perf', () => {
         '[test][fixStackTrace] measured every path' +
           `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
       )
-      // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval: [32276 +/- 206, 67157 +/- 521, 68497 +/- 493]
-      // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval: [6312 +/- 0, 11264 +/- 0, 11216 +/- 0]
+      // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95%
+      // interval:
+      // cycles.absoluteDiff: [32276 +/- 206, 67157 +/- 521, 68497 +/- 493]
+      // gc.allocatedBytes.absoluteDiff: [6312 +/- 0, 11264 +/- 0, 11216 +/- 0]
     } finally {
       Error.prepareStackTrace = prepareStackTrace
     }

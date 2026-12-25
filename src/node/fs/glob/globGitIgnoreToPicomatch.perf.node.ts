@@ -21,7 +21,7 @@ describe('globGitIgnoreToPicomatch perf', () => {
   const PATTERNS_ANCHORED_BANG = createPatterns(index => `/!keep${index}`)
   const PATTERNS_ESCAPED = createPatterns(index => `\\#*${index}\\#`)
   const PATTERNS_PARENTHESES = createPatterns(index => `report (${index}).pdf`)
-  // The test looks a result up as a use of the string
+  // The test looks up every result in this set, so that the engine cannot skip the work of making the result
   const RESULTS = new Set(
     [
       ...PATTERNS_LEADING_SLASH,
@@ -34,7 +34,7 @@ describe('globGitIgnoreToPicomatch perf', () => {
       ...PATTERNS_PARENTHESES,
     ].map(o => globGitIgnoreToPicomatch(o)),
   )
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(patterns: string[]) {
@@ -71,9 +71,10 @@ describe('globGitIgnoreToPicomatch perf', () => {
       '[test][globGitIgnoreToPicomatch] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [82443 +/- 9056, 58417 +/- 3358, 91468 +/- 3073, 93160 +/- 3976, 193256 +/- 6565, 185996 +/- 5865, 218911 +/- 7159, 257890 +/- 8564]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [8000 +/- 0, 5600 +/- 0, 8800 +/- 0, 8800 +/- 0, 19552 +/- 0, 27200 +/- 0, 26400 +/- 0, 40800 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [82443 +/- 9056, 58417 +/- 3358, 91468 +/- 3073, 93160 +/- 3976, 193256 +/- 6565,
+    // 185996 +/- 5865, 218911 +/- 7159, 257890 +/- 8564]
+    // gc.allocatedBytes.absoluteDiff: [8000 +/- 0, 5600 +/- 0, 8800 +/- 0, 8800 +/- 0, 19552 +/- 0, 27200 +/- 0,
+    // 26400 +/- 0, 40800 +/- 0]
   })
 })

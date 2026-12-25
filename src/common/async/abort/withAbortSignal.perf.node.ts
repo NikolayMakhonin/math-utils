@@ -8,8 +8,8 @@ import {
 import { withAbortSignal } from './withAbortSignal'
 
 describe('withAbortSignal perf', () => {
-  // A call lasts a few steps of the counter, and calcPerformanceAsync awaits each measured function, so each measured
-  // function makes many calls
+  // The time is measured in steps of a counter, and calcPerformanceAsync adds the time of an await to each measured
+  // function. Each measured function makes many calls, beside which a step and an await are short
   const CALLS_COUNT = 100
 
   const error = new Error('reason')
@@ -30,7 +30,7 @@ describe('withAbortSignal perf', () => {
   it('synchronous calls without a signal, with a signal, with a signal and onAbort, and with a func that throws', () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = withAbortSignal
-    // The callers use the value or the error that each call gives
+    // The test puts the value or the error of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
     const result = calcPerformance({
       time: 5000,
@@ -67,16 +67,15 @@ describe('withAbortSignal perf', () => {
       '[test][withAbortSignal] measured synchronous calls without a signal, with a signal, with a signal and onAbort, and with a func that throws' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [11692 +/- 1695, 11962 +/- 1792, 78637 +/- 13544, 297763 +/- 58238]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [9600 +/- 0, 9600 +/- 0, 40800 +/- 0, 44800 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [11692 +/- 1695, 11962 +/- 1792, 78637 +/- 13544, 297763 +/- 58238]
+    // gc.allocatedBytes.absoluteDiff: [9600 +/- 0, 9600 +/- 0, 40800 +/- 0, 44800 +/- 0]
   })
 
   it('awaited calls with a func that returns a promise, with a signal and onAbort', async () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = withAbortSignal
-    // The callers use the value that each call gives
+    // The test puts the value of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
     const result = await calcPerformanceAsync({
       time: 5000,
@@ -94,7 +93,8 @@ describe('withAbortSignal perf', () => {
       '[test][withAbortSignal] measured awaited calls with a func that returns a promise, with a signal and onAbort' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval: [126317 +/- 24279]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval: [85752 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [126317 +/- 24279]
+    // gc.allocatedBytes.absoluteDiff: [85752 +/- 0]
   })
 })

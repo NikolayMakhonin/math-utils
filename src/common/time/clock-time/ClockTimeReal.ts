@@ -14,8 +14,8 @@ export class ClockTimeReal implements IClockTime {
     return next
   }
 
-  /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument -- IClockTime hands its
-     handles over as any */
+  /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument -- By the interface
+     IClockTime, a handle has the type any */
   setTimeout(handler: () => void, timeout: number): any {
     // The negated comparison also rejects NaN
     if (!(timeout <= TIMEOUT_MAXIMUM)) {

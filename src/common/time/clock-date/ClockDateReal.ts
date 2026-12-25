@@ -47,7 +47,7 @@ export class ClockDateReal implements IClockDate {
 
   /**
    * Corrects value() by a measured range of real time. If value() lies outside the range, moves it into the range. Sets
-   * dateMinimum to the lower end of the range. Throws unless the range holds two finite numbers with from <= to.
+   * dateMinimum to the lower end of the range. Throws unless the range holds two finite numbers with `from <= to`.
    * Call it right after the measurement, because real time leaves the range while other code runs
    */
   updateDate(range: NumberRange): void {

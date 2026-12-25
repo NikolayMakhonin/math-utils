@@ -8,7 +8,7 @@ import {
 } from './consoleReplace'
 
 describe('consoleReplace perf', () => {
-  // A call of a replaced method lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   let argsCount = 0
 
@@ -16,8 +16,8 @@ describe('consoleReplace perf', () => {
     argsCount += args.length
   }
 
-  // A replaced method calls its handler also after the end of the replacement, so the global console can print again
-  // while its method from the replacement is measured
+  // Keeps the replaced method `log` and ends both replacements before the measurement, so that the global console
+  // prints again. The kept method still calls its handler
   function createRepeatedLog(handler: WithConsoleReplaceHandler) {
     const restoreBase = consoleReplace(countArgs)
     const restore = consoleReplace(handler)
@@ -74,9 +74,8 @@ describe('consoleReplace perf', () => {
       '[test][consoleReplace] measured calls, replacements, and runs' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [2701 +/- 101, 9407 +/- 6, 496812 +/- 9485, 538202 +/- 4684]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [6400 +/- 0, 12800 +/- 0, 422400 +/- 0, 471272 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [2701 +/- 101, 9407 +/- 6, 496812 +/- 9485, 538202 +/- 4684]
+    // gc.allocatedBytes.absoluteDiff: [6400 +/- 0, 12800 +/- 0, 422400 +/- 0, 471272 +/- 0]
   })
 })

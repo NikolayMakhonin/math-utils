@@ -36,14 +36,14 @@ export class ClockTimeMock implements IClockTime<ClockTimeMockHandle> {
     return this.#queue.getMin()?.time ?? null
   }
 
-  /** Moves value() forward by duration, as setValue() does */
+  /** Moves value() forward by `duration`, as setValue() does */
   addValue(duration: number): void {
     this.setValue(this.#time + duration)
   }
 
   /**
-   * Moves value() to time and runs the timers that are due by then, in the order of their times. Each of them runs while
-   * value() is the time at which it is due. Throws for a time below value() and for one that is not finite
+   * Moves value() forward to `time`, and runs the timers that are due by then, in the order of their times. Each of
+   * them runs while value() is the time at which it is due. Throws if `time` is below value() or not finite
    */
   setValue(time: number): void {
     if (!Number.isFinite(time) || time < this.#time) {
@@ -84,8 +84,8 @@ export class ClockTimeMock implements IClockTime<ClockTimeMockHandle> {
     this.#lastId++
     return this.#queue.add({
       id: this.#lastId,
-      // As in setTimeout() of browsers and Node.js, a timeout below 0 counts as 0. A timer due before value() would make
-      // setValue() move value() back while its handler runs
+      // As in setTimeout() of browsers and Node.js, a timeout below 0 counts as 0. A timer due before value() would
+      // make setValue() move value() back while its handler runs
       time: this.#time + Math.max(timeout, 0),
       handler,
     })

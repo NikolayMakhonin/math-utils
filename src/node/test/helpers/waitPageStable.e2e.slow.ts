@@ -15,7 +15,7 @@ import { waitPageStable, type WaitPageStableOptions } from './waitPageStable'
 type ObserveOptions = Pick<WaitPageStableOptions, 'mutation' | 'resource'>
 type PageName = keyof typeof PAGES
 
-// Playwright answers the requests of this origin, so the tests need no server
+// Playwright answers every request to this origin, so the tests need no server
 const ORIGIN = 'https://example.test'
 const PAGES = {
   text:
@@ -120,7 +120,7 @@ describe('waitPageStable', () => {
     )
 
     it(
-      `resolves when stableTime has passed since the last change, also with a fixed date, in ${browserType.name()}`,
+      `resolves when stableTime has passed since the last change, also after page.clock.setFixedTime, in ${browserType.name()}`,
       { timeout: 60 * 1000 },
       async () => {
         await usePageContext(browserType, async context => {
@@ -139,7 +139,7 @@ describe('waitPageStable', () => {
               { resource: { paint: true } },
               appendTextLater,
             ),
-            // The slow image of the page holds the end of its load
+            // The slow image delays the load event of the page
             testLastChange(
               context,
               'image',
@@ -221,14 +221,15 @@ describe('waitPageStable', () => {
         await page.evaluate(o => {
           clearInterval(o)
         }, timer)
-        // The wait that timed out ends before this one, because its last change came earlier
+        // The first wait still goes on in the page after its timeout. It ends before the second one, because the page
+        // has not changed since the second one began
         expect(await isPageStable(page, options)).toBe(true)
         expect(await body.getAttribute('data-observers-count')).toBe('0')
       })
     },
   )
 
-  it('errors of the times', { timeout: 60 * 1000 }, async () => {
+  it('errors of stableTime and timeout', { timeout: 60 * 1000 }, async () => {
     await usePageContext(chromium, async context => {
       const page = await openPage(context, 'text')
       async function testError(
@@ -270,7 +271,7 @@ describe('waitPageStable', () => {
     expected: string[],
   ) {
     const page = await openPage(context, 'text')
-    // A change that throws changes nothing, so an empty list would fit it falsely
+    // Without this, a change that throws, and so changes nothing, would pass a test that expects no counted change
     page.on('pageerror', error => {
       throw error
     })
@@ -283,8 +284,9 @@ describe('waitPageStable', () => {
   }
 
   /**
-   * Checks that the wait ends stableTime after the change of startChange, which stores its time in
-   * data-time-last-change, and that a wait that names no type of entries ends earlier
+   * Runs startChange in the page, which stores the time of the last change of the page, such as its load, in
+   * data-time-last-change of the body. Checks that a wait with options ends at least 1000 ms after this change, and
+   * that a wait whose options count nothing ends earlier
    */
   async function testLastChange(
     context: BrowserContext,
@@ -313,7 +315,7 @@ describe('waitPageStable', () => {
   }
 })
 
-/** Runs func with a context that answers the requests of ORIGIN */
+/** Runs func with a context that answers every request to ORIGIN */
 async function usePageContext(
   browserType: BrowserType,
   func: (context: BrowserContext) => Promise<void>,
@@ -338,7 +340,7 @@ async function usePageContext(
 
 async function openPage(context: BrowserContext, name: PageName) {
   const page = await context.newPage()
-  // The page with the slow image is given before the end of its load
+  // Does not wait for the load event, because the test of the slow image has to begin before it
   await page.goto(`${ORIGIN}/${name}`, { waitUntil: 'domcontentloaded' })
   return page
 }
@@ -366,7 +368,7 @@ async function isPageStable(page: Page, options: ObserveOptions) {
   }
 }
 
-/** Runs in the page and keeps the number of the observers that observe in data-observers-count of its body */
+/** Runs in the page, and keeps data-observers-count of the body equal to the number of active observers */
 function countObservers() {
   const { dataset } = document.body
   dataset.observersCount = '0'

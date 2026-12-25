@@ -4,8 +4,8 @@ import {
 } from '@flemist/abort-controller-fast'
 
 /**
- * An abort signal that aborts when the promise settles: with the reason of the rejection, or with an AbortError when
- * the promise resolves or rejects with undefined
+ * Gives an abort signal that aborts when the promise resolves or rejects. If the promise rejects, the reason of the
+ * abort is that of the rejection. If the promise resolves, or if it rejects with undefined, the reason is an AbortError
  */
 export function promiseToAbortSignal(
   promise: PromiseLike<unknown>,

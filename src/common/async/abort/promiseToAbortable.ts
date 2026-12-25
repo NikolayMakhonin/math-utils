@@ -6,9 +6,9 @@ import { EMPTY_FUNC } from 'src/common/constants'
 import { rejectAsResolve } from 'src/common/async/promise/rejectAsResolve'
 
 /**
- * Like the promise, but rejects with the reason of the abort as soon as abortSignal aborts,
- * while the work behind the promise goes on, and a rejection of the promise after the abort
- * raises no unhandled rejection. Without a signal it gives the promise itself
+ * Gives a promise that settles as the given one does, but rejects as soon as abortSignal aborts, with the reason of the
+ * abort. The abort does not stop the work behind the given promise. If that promise rejects after the abort, its error
+ * is dropped and not reported as an unhandled rejection. Without a signal, it gives back the given promise itself
  */
 export function promiseToAbortable<T>(
   abortSignal: IAbortSignalFast | null | undefined,
@@ -32,10 +32,11 @@ export function promiseToAbortable<T>(
       rejectAsResolve(resolve, reason)
     }
 
-    // Before then, because the then of a subclass of Promise can call back before it returns, and the callback must
-    // find the subscription to remove it
+    // Subscribes before the call of promise.then, because the then method of a subclass of Promise can call onResolve
+    // or onReject before it returns. These two remove the subscription, so it must exist by that moment
     unsubscribe = abortSignal.subscribe(onReject)
-    // Also for a signal aborted already, so that a later rejection of the promise is handled whenever the abort comes
+    // This call is needed also if the signal is aborted already. Without it, nothing would handle a later rejection of
+    // the promise
     promise.then(onResolve, onReject)
   })
 }

@@ -12,9 +12,9 @@ type WithAbortSignalResult<T> =
   T extends PromiseLike<infer Value> ? Promise<Value> : T
 
 /**
- * Calls func with abortSignal and gives its result. It throws the reason at once for a signal that is already aborted,
- * and calls onAbort when the signal aborts before func ends, by a return, a throw, or the settling of the promise that it
- * returns
+ * Calls func with abortSignal and gives its result or its error. If the signal is aborted already, it throws the reason
+ * of the abort and calls neither func nor onAbort. If the signal aborts while func runs, it calls onAbort. A func that
+ * returns a promise runs until this promise settles
  */
 export function withAbortSignal<T>(
   options: WithAbortSignalOptions<T>,
@@ -25,8 +25,8 @@ export function withAbortSignal({
   onAbort,
 }: WithAbortSignalOptions<unknown>): unknown {
   abortSignal?.throwIfAborted()
-  // Without a subscription, func runs without runWithFinally and its arrow: side by side, a call took 72 to 88% less
-  // time when synchronous and 11 to 13% less when awaited, and allocated 96 to 112 bytes less
+  // Without a subscription, nothing has to be undone after func, so this path needs no runWithFinally. It takes 72 to
+  // 88% less time than the path below if func returns no promise, and 11 to 13% less if it does
   if (abortSignal == null || onAbort == null) {
     return promiseLikeToPromise(func(abortSignal))
   }

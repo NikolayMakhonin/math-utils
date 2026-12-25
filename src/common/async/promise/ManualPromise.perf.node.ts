@@ -4,13 +4,13 @@ import { calcPerformance } from 'rdtsc/node'
 import { ManualPromise } from './ManualPromise'
 
 describe('ManualPromise perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   it('new ManualPromise with resolve', () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the class directly
     const Target = ManualPromise
-    // The callers keep each ManualPromise until they await its promise
+    // The test keeps each ManualPromise, as the callers do until they await its promise
     const manualPromises: ManualPromise<number>[] = []
     const result = calcPerformance({
       time: 5000,
@@ -31,7 +31,8 @@ describe('ManualPromise perf', () => {
       '[test][ManualPromise] measured new ManualPromise with resolve' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval: [5905 +/- 138]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval: [26400 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [5905 +/- 138]
+    // gc.allocatedBytes.absoluteDiff: [26400 +/- 0]
   })
 })

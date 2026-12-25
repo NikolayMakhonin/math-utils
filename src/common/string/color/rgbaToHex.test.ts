@@ -27,7 +27,7 @@ describe('rgbaToHex', () => {
     test('rgba(0, 0, 0, 0.5019607843137)', '#000000/50.2')
   })
 
-  it('spaces, percent of alpha, and capital letters', () => {
+  it('reads also spaces in place of commas, an alpha in percent, and capital letters', () => {
     test('rgb(255 0 0)', '#ff0000')
     test('rgb(255 0 0 / 0.5)', '#ff0000/50')
     test('rgb(255 0 0/7.5%)', '#ff0000/7.5')
@@ -89,7 +89,7 @@ describe('hexToRgba', () => {
     test('#123456789', '#123456789')
   })
 
-  it('alpha digits', () => {
+  it('reads the last hex digits as the alpha, and gives another text for each alpha', () => {
     test('#00000080', 'rgba(0, 0, 0, 0.502)')
     test('#00000001', 'rgba(0, 0, 0, 0.004)')
     test('#00000033', 'rgba(0, 0, 0, 0.2)')
@@ -102,7 +102,7 @@ describe('hexToRgba', () => {
     expect(colors.size).toBe(256)
   })
 
-  it('alpha suffix', () => {
+  it('reads a number after a slash as the alpha in percent', () => {
     test('#fff/50', 'rgba(255, 255, 255, 0.5)')
     test('#ABC/5', 'rgba(170, 187, 204, 0.05)')
     test('#ff0000/100', 'rgba(255, 0, 0, 1)')
@@ -136,7 +136,7 @@ describe('hexToRgba', () => {
     }
   })
 
-  it('boundaries', () => {
+  it('finds every color in a text, but none that touches a letter or another digit', () => {
     test('#fffg', '#fffg')
     test('a#fff/50', 'a#fff/50')
     test(

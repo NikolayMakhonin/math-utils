@@ -11,14 +11,15 @@ describe('fixStackTrace', () => {
     throw new Error('[test][catchError] the function did not throw')
   }
 
-  // Not a tail call: Safari drops the frame of a function that returns the result of a call
+  // This function must not return the result of the call. Safari drops the frame of a function that does so (a tail
+  // call), and the tests look for this frame
   function callerOfFixedFunc(value: unknown) {
     fixStackTrace(() => {
       throw value
     })()
   }
 
-  it('wraps a thrown value other than an error, with that value as its cause', () => {
+  it('if func throws a value that is no error, throws an Error whose cause is this value', () => {
     const value = { code: 5 }
     const error = catchError(() => {
       callerOfFixedFunc(value)
@@ -40,7 +41,7 @@ describe('fixStackTrace', () => {
     expect(stack.substring(stackOrig.length)).toContain('callerOfFixedFunc')
   })
 
-  it('gives a thrown error without a stack the stack of the call alone', () => {
+  it('a thrown error that has no stack gets only the stack of the call', () => {
     const error = new Error('x')
     error.stack = undefined
     expect(

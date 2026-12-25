@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { checkJsonLike } from './checkJsonLike'
 
 describe('checkJsonLike', () => {
-  // Null where the value passes, otherwise the description of the value in the message of the error
+  // The argument description is null if the value should pass. If it should throw, it is the text by which the message
+  // of the error describes the value
   function test(value: unknown, description: null | string) {
     if (description == null) {
       expect(() => checkJsonLike(value, 'caller')).not.toThrow()
@@ -36,7 +37,7 @@ describe('checkJsonLike', () => {
     test(-Infinity, '-Infinity')
     test(new Date(0), 'an object of class Date')
     test(new Map(), 'an object of class Map')
-    // An own property named constructor leaves the name of the class
+    // The message names the class also if the object has a property of its own with the name constructor
     const date = new Date(0)
     date.constructor = Map
     test(date, 'an object of class Date')

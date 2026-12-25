@@ -1,7 +1,8 @@
 /**
- * Returns the date at which the clocks of timeZoneFrom show the time that the clocks of timeZoneTo show at date.
- * So the local getters of the result give the time of timeZoneTo when timeZoneFrom is not set, and its UTC getters give
- * it when timeZoneFrom is 'UTC'. A time zone is a name such as 'Asia/Tokyo', and the default is the local time zone.
+ * Returns the date at which the clocks of timeZoneFrom show the time that the clocks of timeZoneTo show at the moment
+ * `date`. So the local getters of the result give the time of timeZoneTo when timeZoneFrom is not set, and its UTC
+ * getters give it when timeZoneFrom is 'UTC'.
+ * A time zone is a name such as 'Asia/Tokyo'. Without a name, it is the local time zone.
  * When the clocks of timeZoneFrom go forward, they skip some times. Such a time comes out earlier or later by as much
  * as they skip.
  * Returns an invalid date for an invalid date and for a result out of the range of Date. Throws for an unknown time
@@ -12,19 +13,21 @@ export function convertTimeZone(
   timeZoneFrom?: null | string,
   timeZoneTo?: null | string,
 ): Date {
-  // The UTC clocks show at dateTo what the clocks of timeZoneTo show at date
+  // The UTC clocks show at the moment `dateTo` what the clocks of timeZoneTo show at the moment `date`
   const dateTo = date.getTime() + getTimeZoneOffset(date, timeZoneTo)
   const offset = getTimeZoneOffset(date, timeZoneFrom)
   const result = new Date(dateTo - offset)
   const offsetResult = getTimeZoneOffset(result, timeZoneFrom)
-  // The clocks of timeZoneFrom change between date and result, so its offset at result is the right one
+  // If the offsets differ, the clocks of timeZoneFrom change between `date` and `result`, and the offset at `result` is
+  // the right one
   if (offsetResult !== offset) {
     result.setTime(dateTo - offsetResult)
   }
   return result
 }
 
-// How far the clocks of timeZone are ahead of the UTC clocks at date, in milliseconds. It is NaN for an invalid date
+// How many milliseconds the clocks of timeZone are ahead of the UTC clocks at the moment `date`. The number is negative
+// if they are behind, and NaN for an invalid date
 function getTimeZoneOffset(
   date: Date,
   timeZone: null | undefined | string,
@@ -66,7 +69,7 @@ function getTimeZoneOffset(
   return calcOffset(date, day, hours, minutes, seconds)
 }
 
-// The offset of the clocks that show at date the given day of the month, hours, minutes, and seconds
+// The same offset for clocks that show the given day of the month, hours, minutes, and seconds at the moment `date`
 function calcOffset(
   date: Date,
   day: number,

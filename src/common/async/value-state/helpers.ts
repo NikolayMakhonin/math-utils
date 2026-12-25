@@ -25,7 +25,7 @@ export function toValueState<TValue>(value: TValue): ValueState<TValue> {
 }
 
 /** Creates the state of a failed load */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- A state without a value fits a variable for a state of any type, which a default of unknown would refuse
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- The state has no value, so it should fit a variable for every kind of state, such as ValueState<number>. With the default type `unknown`, it would not
 export function toValueStateError<TValue = any>(
   error: unknown,
 ): ValueState<TValue> {
@@ -42,10 +42,10 @@ export function toValueStateError<TValue = any>(
  * Otherwise the result has no value, and func is not called.
  * The result is loading when any state is loading,
  * and has the first error of the states when func throws none.
- * Throws for an item of values that is not a ValueState
+ * Throws for an item of `values` that is not a ValueState
  */
 export function resolveValueStatesFunc<
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- With unknown, a parameter of func with a type of its own would not fit a state without a value that the call creates
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- With ValueState<unknown>, the call resolveValueStatesFunc([toValueStateError(error)], (value: number) => value) would not pass the type check
   TValues extends ValueState<any>[] | [],
   TResult,
 >(
@@ -90,11 +90,14 @@ export function resolveValueStatesFunc<
 }
 
 /**
- * Loads valueAsync into a state: sets loading at once, and then writes the value, or the error, beside which the state
- * keeps the value that it had. Resolves with the state in both cases, and creates one when no state is given.
- * An updater works like update of a store, which can hold no state yet. An error that it throws rejects the promise.
- * A ValueState that valueAsync gives is copied whole. A value without a promise is in the state before the call
- * returns. When several calls load into one state, the one that ends last decides what it holds
+ * Loads a value into a state, and resolves with this state, also if the load fails. The argument valueAsync is the
+ * value, a promise of it, or a function that gives either of them. Without stateOrUpdater, it creates a new state.
+ * It sets loading of the state at once, and at the end of the load it writes the value or the error. After an error,
+ * the value from before stays in the state. If the load needs no promise, the value is in the state before the call
+ * returns. If the loaded value is a ValueState, the state gets all its fields.
+ * In place of a state, stateOrUpdater can be a function like the method update of a Svelte store. If the store is
+ * empty, it gets a new state. If this function throws, the promise rejects.
+ * If several calls load into one state, the call that ends last decides what it holds
  */
 export async function asyncToValueState<TValue>(
   valueAsync: AsyncOrValue<TValue>,

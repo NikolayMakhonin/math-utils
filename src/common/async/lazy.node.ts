@@ -10,7 +10,7 @@ describe('lazy', () => {
     ).toBeLessThanOrEqual(1575)
   })
 
-  it('an error of a promise given to set is an unhandled rejection only when nobody handles it', async () => {
+  it('an error of a promise given to the method set is an unhandled rejection only when nobody handles it', async () => {
     async function test(
       set: (value: Promise<number>) => void,
       isHandled: boolean,

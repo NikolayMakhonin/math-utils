@@ -17,7 +17,7 @@ describe('isNullish', () => {
     test({}, false)
   })
 
-  it('a type argument checks the type of a value that can be null', () => {
+  it('with the type argument string, takes a value of the type string or null', () => {
     function testWithTypeArgument(value: string | null, expected: boolean) {
       expect(isNullish<string>(value)).toBe(expected)
       expect(isNotNullish<string>(value)).toBe(!expected)

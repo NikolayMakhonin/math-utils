@@ -6,9 +6,11 @@ const GOLDEN_RATIO_INVERSE = 0.6180339887498949
 export const UNIQUE_PSEUDO_RANDOM_MAX_COUNT = 0x3fffffff
 
 /**
- * Like the numbers from 0 to count - 1 of a shuffled list taken one by one, but without the list: the returned function
- * gives each of these numbers once in every count calls, in a scattered order where each next number lies a fixed step
- * after the previous one, modulo count, starting after startFrom, a random number by default
+ * Returns a function that gives the numbers from 0 to count - 1 in a scattered order, like a shuffled list, but without
+ * holding a list. The first `count` calls give each number exactly once. After them, the same order starts again.
+ * The order is always the same for one count. The first call gives the number that comes after startFrom in this order,
+ * so pass the last number of an earlier sequence to go on with it. Without startFrom, the place of the start is random.
+ * In this order, each number lies a fixed step after the one before it, modulo count
  */
 export function createUniquePseudoRandom(
   count: number = UNIQUE_PSEUDO_RANDOM_MAX_COUNT,
@@ -32,8 +34,8 @@ export function createUniquePseudoRandom(
   }
   const stepMinusCount = findScatteringStep(count) - count
   return function uniquePseudoRandom() {
-    // Adding step - count leaves value negative exactly when value + step stays below count.
-    // The sign bit of a negative value then adds count back.
+    // The addition of `step - count` makes `value` negative exactly when `value + step` is below `count`.
+    // The sign bit of a negative `value` then adds `count` back.
     // A branch in place of these two lines took 62 to 67% longer at the counts 1000, 1025, and 268435459
     value += stepMinusCount
     // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- The shift by 31 spreads the sign bit of a 32-bit integer over all bits
@@ -43,8 +45,9 @@ export function createUniquePseudoRandom(
 }
 
 /**
- * Like count times the inverse golden ratio, rounded, but raised to the first number coprime with count, so that adding
- * it modulo count gives each number once in every count additions, in a scattered order
+ * Gives the step from each number of the scattered order to the next one. The search for it starts at
+ * count * GOLDEN_RATIO_INVERSE, rounded, and goes up to the first number that shares no divisor with count except 1.
+ * Adding such a step again and again, modulo count, reaches every number from 0 to count - 1 before one comes again
  */
 function findScatteringStep(count: number): number {
   // A step near count times the inverse golden ratio scatters the numbers.
@@ -70,9 +73,8 @@ function findScatteringStep(count: number): number {
 }
 
 /**
- * The argument first must be at least second.
- * With a smaller first, the first round gives a negative difference, and the function returns a wrong result or never
- * returns
+ * The argument `first` must not be smaller than `second`. If it is smaller, the difference in the first round is
+ * negative, and the function returns a wrong result or never returns
  */
 function greatestCommonDivisor(first: number, second: number): number {
   let dividend = first

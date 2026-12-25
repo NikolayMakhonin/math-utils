@@ -4,8 +4,8 @@
 export type UrlOrParams = string | URL | URLSearchParams
 
 /**
- * The search params of urlOrParams, of location without it, or empty params where no location exists, such as in
- * Node.js. Throws on a string that is no absolute URL
+ * Gives the search params of urlOrParams. If urlOrParams is null or undefined, gives those of the address of the page,
+ * or empty params where there is no page, such as in Node.js. Throws for a text that is no absolute URL
  */
 export function urlGetParams(
   urlOrParams?: null | UrlOrParams,
@@ -22,8 +22,9 @@ export function urlGetParams(
 }
 
 /**
- * Gives true for true, 1, and yes, false for false, 0, and no, in any case and with spaces around them, and null for
- * every other text
+ * Gives true for the texts 'true', '1', and 'yes', and false for 'false', '0', and 'no'. Small and capital letters
+ * count as the same, and spaces around the text do not matter. Gives null for every other text, for null, and for
+ * undefined
  */
 export function urlParamToBoolean(
   paramValue: string | null | undefined,
@@ -42,8 +43,8 @@ export function urlParamToBoolean(
 }
 
 /**
- * The number that the whole text writes, when it is a safe integer, or null, so that a text never gives a number that
- * it does not hold
+ * Gives the integer that the text holds, such as 12 for '12'. Gives null for every other text, such as '1.5', '12px',
+ * or an empty one, for null and undefined, and for an integer that is too large for JavaScript to hold exactly
  */
 export function urlParamToInt(
   paramValue: string | null | undefined,
@@ -54,8 +55,8 @@ export function urlParamToInt(
 }
 
 /**
- * The number that the whole text writes, or null for an empty text, for a text that holds anything besides a number,
- * and for a number that is too large for JavaScript
+ * Gives the number that the text holds, such as 1.5 for '1.5'. Gives null for an empty text, for a text that holds
+ * anything besides a number, such as '10px', for null and undefined, and for a number that is too large for JavaScript
  */
 export function urlParamToFloat(
   paramValue: string | null | undefined,
@@ -68,8 +69,8 @@ export function urlParamToFloat(
   if (text === '') {
     return null
   }
-  // Number gives NaN for a text that holds anything besides a number, while parseFloat would read 1 from 1,5, and
-  // Infinity for a number that is too large for it, such as 1e1000
+  // Number gives NaN for a text that holds anything besides a number, and Infinity for a number that is too large, such
+  // as 1e1000. The function parseFloat would not do here, because it reads the number 1 from the text '1,5'
   const value = Number(text)
   return Number.isFinite(value) ? value : null
 }
@@ -91,8 +92,8 @@ export type UrlGetOptions = UrlGetStringsOptions & {
 }
 
 /**
- * Like URLSearchParams.get, but takes the last value of a name that the URL sets more than once, which a person who
- * adds the param again expects to apply
+ * Like URLSearchParams.get, but if the URL sets the name more than once, it takes the last value. A person who adds a
+ * param to the end of a URL expects the new value to count
  */
 export function urlGetString(
   paramName: string,

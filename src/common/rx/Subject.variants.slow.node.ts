@@ -477,7 +477,7 @@ function test(options: TestOptions): void {
   actions.forEach(doActionAndCheck)
 }
 
-describe('Subject', { timeout: 7 * 60 * 60 * 1000 }, () => {
+describe('Subject', () => {
   it('variants', async () => {
     await testVariants({
       source_emitLastEvent: [undefined, null, false, true],

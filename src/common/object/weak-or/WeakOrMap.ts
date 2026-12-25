@@ -1,8 +1,8 @@
 import { isWeakKey } from './isWeakKey'
 
 /**
- * A map of keys of any type that holds an object or a function key weakly, as WeakMap does, and every other key, a
- * symbol too, strongly, as Map does
+ * Like WeakMap, but takes keys of any type. It holds a key weakly if it is an object or a function, as WeakMap does,
+ * and holds every other key strongly, as Map does, also a symbol
  */
 export interface IWeakOrMap<Key, Value> {
   get(key: Key): Value | undefined

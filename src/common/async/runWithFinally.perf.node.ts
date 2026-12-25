@@ -4,8 +4,8 @@ import { calcPerformance, calcPerformanceAsync } from 'rdtsc/node'
 import { runWithFinally } from './runWithFinally'
 
 describe('runWithFinally perf', () => {
-  // A call lasts a few steps of the counter, and calcPerformanceAsync awaits each measured function, so each measured
-  // function makes many calls
+  // The time is measured in steps of a counter, and calcPerformanceAsync adds the time of an await to each measured
+  // function. Each measured function makes many calls, beside which a step and an await are short
   const CALLS_COUNT = 100
 
   const error = new Error('reason')
@@ -23,7 +23,7 @@ describe('runWithFinally perf', () => {
   it('synchronous calls without and with onFinally and init, and with a func that throws', () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = runWithFinally
-    // The callers use the value or the error that each call gives
+    // The test puts the value or the error of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
     const result = calcPerformance({
       time: 5000,
@@ -60,16 +60,15 @@ describe('runWithFinally perf', () => {
       '[test][runWithFinally] measured synchronous calls without and with onFinally and init, and with a func that throws' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [13559 +/- 3269, 22379 +/- 5158, 22505 +/- 5163, 185944 +/- 53455]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [8800 +/- 0, 8800 +/- 0, 8800 +/- 0, 12800 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [13559 +/- 3269, 22379 +/- 5158, 22505 +/- 5163, 185944 +/- 53455]
+    // gc.allocatedBytes.absoluteDiff: [8800 +/- 0, 8800 +/- 0, 8800 +/- 0, 12800 +/- 0]
   })
 
   it('awaited calls with a func, an init, and an onFinally that return a promise, and with a func that throws before such an onFinally', async () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = runWithFinally
-    // Settled promises keep no reaction of a call, so every call reads their results anew
+    // All calls can use the same settled promises, because these do not store the handlers of a call
     const resolved = Promise.resolve(1)
     const resolvedVoid = Promise.resolve()
     function initPromise() {
@@ -81,7 +80,7 @@ describe('runWithFinally perf', () => {
     function onFinallyPromise() {
       return resolvedVoid
     }
-    // The callers use the value or the error that each call gives
+    // The test puts the value or the error of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
     const result = await calcPerformanceAsync({
       time: 5000,
@@ -118,9 +117,8 @@ describe('runWithFinally perf', () => {
       '[test][runWithFinally] measured awaited calls with a func, an init, and an onFinally that return a promise, and with a func that throws before such an onFinally' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [64842 +/- 4981, 54790 +/- 5637, 55195 +/- 4491, 367609 +/- 31464]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [53760 +/- 0, 44160 +/- 0, 44160 +/- 0, 48168 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [64842 +/- 4981, 54790 +/- 5637, 55195 +/- 4491, 367609 +/- 31464]
+    // gc.allocatedBytes.absoluteDiff: [53760 +/- 0, 44160 +/- 0, 44160 +/- 0, 48168 +/- 0]
   })
 })

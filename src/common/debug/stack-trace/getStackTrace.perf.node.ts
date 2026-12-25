@@ -7,8 +7,8 @@ describe('getStackTrace perf', () => {
   it('getStackTrace from a function', () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = getStackTrace
-    // Vitest sets Error.prepareStackTrace to map every stack through its source maps, which a bundle does not run:
-    // in a probe a call took 207019 cycles with it and 39245 without it
+    // Vitest sets Error.prepareStackTrace to map every stack through its source maps, which a bundle does not do. With
+    // this mapping, a call took 207019 cycles, and without it 39245
     const { prepareStackTrace } = Error
     Error.prepareStackTrace = undefined
     try {
@@ -17,8 +17,7 @@ describe('getStackTrace perf', () => {
         timeGc: 1000,
         funcs: [
           () => {},
-          // A call creates an error with the stack of its frames, which lasts many steps of the counter, so each
-          // measured function makes one call
+          // One call lasts many steps of the counter that measures the time, so the measured function makes only one
           () => target(),
         ],
       })
@@ -26,8 +25,10 @@ describe('getStackTrace perf', () => {
         '[test][getStackTrace] measured a call from a function' +
           `\nresult:\n${inspect(result, { depth: null })}\n`,
       )
-      // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval: [35423 +/- 7794]
-      // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval: [6048 +/- 0]
+      // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95%
+      // interval:
+      // cycles.absoluteDiff: [35423 +/- 7794]
+      // gc.allocatedBytes.absoluteDiff: [6048 +/- 0]
     } finally {
       Error.prepareStackTrace = prepareStackTrace
     }

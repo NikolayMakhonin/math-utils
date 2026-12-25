@@ -25,8 +25,8 @@ describe('WeakOrMapFull', () => {
     return new WeakRef(key)
   }
 
-  // FinalizationRegistry calls back in a task after the collection, so a test lets the event loop run 10 turns, a bound
-  // after which a test fails at once, never at the timeout of the test project
+  // FinalizationRegistry calls back in a later task than the collection. So a test waits for 10 turns of the event
+  // loop. If the callback does not come within them, the test fails at once, and does not wait for its timeout
   async function waitRegistryCallbacks() {
     for (let i = 0; i < 10; i++) {
       await new Promise<void>(resolve => {
@@ -35,7 +35,7 @@ describe('WeakOrMapFull', () => {
     }
   }
 
-  it('get, has, and delete after the garbage collector collects a value', async () => {
+  it('for a collected value, the method get gives undefined, and the methods has and delete give false', async () => {
     const keys = [{}, 'key']
     for (let i = 0; i < keys.length; i++) {
       const map = new WeakOrMapFull<unknown, object>()
@@ -65,7 +65,7 @@ describe('WeakOrMapFull', () => {
     }
   })
 
-  it('keeps a value set in place of a collected one, with and without a delete before', async () => {
+  it('a new value of a key stays when the old value is collected, also if delete was called between them', async () => {
     const keys = [{}, 'key']
     const isDeletedBeforeSetList = [false, true]
     for (let i = 0; i < keys.length; i++) {
@@ -91,7 +91,7 @@ describe('WeakOrMapFull', () => {
     expect(keyRef.deref()).toBeUndefined()
   })
 
-  it('keeps the entry of the key undefined after an object key and its value are collected', async () => {
+  it('keeps the entry whose key is `undefined` when an object key and its value are collected', async () => {
     const map = new WeakOrMapFull<unknown, object>()
     const value = {}
     map.set(undefined, value)

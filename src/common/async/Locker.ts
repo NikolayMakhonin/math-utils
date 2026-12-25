@@ -13,10 +13,11 @@ export type LockFunc = {
 /** A lock whose operations run one at a time, in the order of the calls */
 export interface ILocker {
   /**
-   * Runs handler as an operation after the end of all earlier ones, and gives its result. An operation ends when the
-   * promise of its handler settles. While the lock is free, handler runs at once, and its result comes without a promise
-   * when handler returns none.
-   * An operation that waits for a later call of the same lock never ends, because the call waits for the operation
+   * Runs handler as an operation after the end of all earlier operations, and gives its result or its error. An
+   * operation ends when its handler returns or throws, or, if the handler returns a promise, when this promise settles.
+   * If no operation runs or waits, handler runs at once, and a result that is no promise comes back without a promise.
+   * Never wait inside an operation for another call of the same lock. That call waits for the end of the operation, so
+   * neither of them would ever end
    */
   lock: LockFunc
   /** Whether an operation runs or waits for its turn */
@@ -53,14 +54,14 @@ export type LockWithIdFunc<Id> = {
 
 /** Like ILocker, but with a lock of its own for each id. Ids are compared as the keys of a Map */
 export interface ILockerWithId<Id> {
-  /** Runs handler as lock of ILocker does, by the lock of id */
+  /** Like the method lock of ILocker, but with the lock of this id */
   lock: LockWithIdFunc<Id>
   /** Whether an operation with this id runs or waits for its turn */
   hasQueued(id: Id): boolean
 }
 
 export class LockerWithId<Id> implements ILockerWithId<Id> {
-  // The last operation of each id that runs or waits. The lock of an id without one is free
+  // For each id, the last operation that runs or waits. The lock of an id that is not in this map is free
   readonly #lastById = new Map<Id, Operation<Id>>()
   readonly #free = (operation: Operation<Id>) => {
     this.#lastById.delete(operation.id)
@@ -85,11 +86,11 @@ export class LockerWithId<Id> implements ILockerWithId<Id> {
 type Operation<Id> = {
   // The id of its lock in LockerWithId, null in Locker
   id: Id
-  // Frees the lock. A call that waits for this operation replaces it by the start of its own one
+  // The function to call at the end of this operation. It frees the lock, or starts the next operation if one waits
   onEnd: (operation: Operation<Id>) => void
 }
 
-// Runs handler as operation, after the end of prev
+// Like the function run below, but first waits for the end of the operation prev
 function runAfter<Id, T>(
   prev: Operation<Id>,
   operation: Operation<Id>,
@@ -100,8 +101,9 @@ function runAfter<Id, T>(
   }).then(() => run(operation, handler))
 }
 
-// Runs handler as operation and calls onEnd after it. The general runWithFinally could do this too, but with it a call
-// without a promise allocated 136 bytes in place of 40, and a call with a promise took up to 11% longer
+// Runs handler, and calls onEnd of `operation` when handler has ended. The general runWithFinally could do this too.
+// But with it, a call allocated 136 bytes in place of 40 when handler returned no promise, and took up to 11% longer
+// when handler returned one
 // eslint-disable-next-line sonarjs/function-return-type -- It returns without a promise while handler returns no promise, by design
 function run<Id, T>(
   operation: Operation<Id>,
@@ -122,8 +124,9 @@ function run<Id, T>(
   return result
 }
 
-// Calls onEnd of operation after promise. The caller of lock gets a new promise, because the given one has handlers from
-// here on, so its error would not be reported as unhandled when the caller ignores the result
+// Calls onEnd of `operation` when `promise` settles, and gives a new promise for the caller of lock. The given promise
+// has handlers from here on. So if the caller got the given one and ignored its error, the platform would not report
+// it. An ignored error of the new promise is reported as an unhandled rejection
 function endAfter<Id, T>(
   operation: Operation<Id>,
   promise: Promise<T>,

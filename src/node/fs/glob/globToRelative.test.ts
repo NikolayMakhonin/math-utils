@@ -47,11 +47,11 @@ describe('globToRelative', () => {
   })
 
   describe('when glob starts with ../', () => {
-    it('should prepend relativePath to parent reference', () => {
+    it('should resolve ../ against relativePath', () => {
       expect(globToRelative('../config', 'src/utils')).toBe('src/config')
     })
 
-    it('should handle multiple parent references', () => {
+    it('should resolve several ../ against relativePath', () => {
       expect(globToRelative('../../global.css', 'src/components')).toBe(
         'global.css',
       )
@@ -75,7 +75,7 @@ describe('globToRelative', () => {
   })
 
   describe('when glob is a simple pattern', () => {
-    it('should add /**/  between relativePath and glob', () => {
+    it('should put /**/ between relativePath and glob', () => {
       expect(globToRelative('*.js', 'src')).toBe('src/**/*.js')
     })
 
@@ -151,7 +151,7 @@ describe('globToRelative', () => {
   })
 
   describe('when relativePath has characters of glob syntax', () => {
-    it('should keep the folder literal by a class of each such character', () => {
+    it('should put each such character into a class, such as [(], so that it matches itself', () => {
       expect(globToRelative('*.log', 'app/[id]')).toBe('app/[[]id[]]/**/*.log')
       expect(globToRelative('*.log', 'app/(group)')).toBe(
         'app/[(]group[)]/**/*.log',

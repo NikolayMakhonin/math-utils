@@ -191,7 +191,7 @@ async function test(options: TestOptions): Promise<void> {
   }
 }
 
-describe('TaskThrottled', { timeout: 7 * 60 * 60 * 1000 }, () => {
+describe('TaskThrottled', () => {
   it('variants', async () => {
     await testVariants({
       throttleTime: Array.from({ length: 11 }, (_, i) =>

@@ -2,10 +2,15 @@ import { spawn, type SpawnOptions } from 'child_process'
 
 /**
  * Like the promise form of exec of child_process, but resolves with the stdout alone, decoded as UTF-8, and takes
- * the options of spawn, with shell on by default. The output has no size limit, unlike maxBuffer of exec.
+ * the options of spawn, with shell on by default. It has no maxBuffer, so the size of the output is not limited.
  * The command gets an empty stdin, unless the option stdio sets another one.
- * For an exit code other than 0, or an end by a signal, it rejects with an ExecError.
- * A kill by the options timeout and signal ends the shell alone, so a program that it has started can run on
+ * For an exit code other than 0, or an end by a signal of the system, such as SIGTERM, it rejects with an ExecError.
+ * It waits until nothing can write to the output any more. So if the command leaves a program running in the
+ * background, it waits for the end of this program too. In Linux, it does not wait if the command redirects the output
+ * of the program. In Windows, it waits even then.
+ * After the time of the option timeout, or when the option signal aborts, it kills the shell and rejects at once, with
+ * an ExecError after the timeout and with an AbortError after the abort. A program that the shell has started can run
+ * on
  */
 export function exec(command: string, options?: null | SpawnOptions) {
   return new Promise<string>((resolve, reject) => {

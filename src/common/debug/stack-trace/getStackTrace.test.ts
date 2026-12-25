@@ -12,7 +12,7 @@ describe('getStackTrace', () => {
     expect(stack.split('\n')[0]).toContain('callerOfGetStackTrace')
   })
 
-  it('the stack formats of V8 and of Firefox and Safari, and no stack', () => {
+  it('reads the stack format of V8, that of Firefox and Safari, and an error without a stack', () => {
     function test(stackOfError: string | undefined, expected: string) {
       vi.stubGlobal(
         'Error',

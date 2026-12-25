@@ -41,9 +41,9 @@ describe('numberMod', () => {
     test(-1, 2.5, 1.5)
   })
 
-  it('a value in [0, mod) comes back as value % mod gives it, and zero comes back positive', () => {
-    /* eslint-disable sonarjs/no-floating-point-equality -- the result must be exactly value % mod, because the bits
-       that the old formula lost were the defect */
+  it('a value that is at least 0 and below mod comes back exactly, and a result of 0 is never -0', () => {
+    /* eslint-disable sonarjs/no-floating-point-equality -- the values must come back exactly, because the usual formula
+       ((value % mod) + mod) % mod gives 0.10000000000000009 for the first of them */
     expect(numberMod(0.1, 3)).toBe(0.1)
     expect(numberMod(2.5, 3)).toBe(2.5)
     expect(numberMod(1e-20, 1)).toBe(1e-20)

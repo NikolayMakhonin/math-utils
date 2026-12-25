@@ -1,12 +1,12 @@
-// The largest signed 32-bit integer, 2^31 - 1. It is itself a prime, so nextPrime always finds one not above it.
-// The functions convert their numbers to 32-bit integers, because numbers that V8 holds as doubles took longer without
-// that: 5.9 to 7.4 times as long in isPrime, and up to 9% longer in nextPrime and prevPrime
+// The largest signed 32-bit integer, 2^31 - 1. It is a prime, so nextPrime always finds a prime that is not above it.
+// The functions convert their numbers to 32-bit integers. Without this, a number that V8 holds as a double took 5.9 to
+// 7.4 times as long in isPrime, and up to 9% longer in nextPrime and prevPrime
 const MAX_NUMBER = 2147483647
 
 /* eslint-disable @typescript-eslint/no-magic-numbers -- The numbers below are the primes 2, 3, and 5, the product 6 of 2 and 3, and the distance 2 between odd numbers */
 
 /**
- * Whether value is a prime number, which a fraction, NaN, and a number below 2 are not.
+ * Whether value is a prime number. A fraction, NaN, and every number below 2 give false.
  * Throws for a value above 2^31 - 1
  */
 export function isPrime(value: number): boolean {

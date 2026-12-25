@@ -45,7 +45,7 @@ describe('getNormalizedObject', () => {
     )
   })
 
-  it('sortKeys', () => {
+  it('sorts keys only with sortKeys, then also in the objects inside of objects and arrays', () => {
     const value = { b: { d: 4, c: 3 }, a: [{ f: 6, e: 5 }, [{ h: 8, g: 7 }]] }
     const valueJson = JSON.stringify(value)
     test(value, valueJson, null)
@@ -59,7 +59,7 @@ describe('getNormalizedObject', () => {
 
   it('sortKeys sorts from 0 to 20 keys by their code units, whatever their order in the source', () => {
     const rnd = new Random(0)
-    // With localeCompare, a would come before B, and é before z
+    // A sort by localeCompare would put `a` before `B`, and `é` before `z`
     const allKeys = 'A B C D a b c d e f g h i j k l m n z é'.split(' ')
     for (let count = 0; count <= allKeys.length; count++) {
       const keys = allKeys.slice(0, count)
@@ -113,7 +113,7 @@ describe('getNormalizedObject', () => {
     )
   })
 
-  it('special keys', () => {
+  it('copies the keys constructor and __proto__ like other keys, and takes an object without a prototype', () => {
     const result = getNormalizedObject(
       JSON.parse(
         '{"constructor": 2, "__proto__": {"b": 1, "a": null}}',

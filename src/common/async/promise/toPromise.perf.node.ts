@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { toPromise } from './toPromise'
 
 describe('toPromise perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Each call gets another of 16 inputs of its kind, as callers pass the results of the functions that they run
   const INPUTS_COUNT = 16
@@ -17,7 +17,7 @@ describe('toPromise perf', () => {
       onFulfilled(i)
     },
   }))
-  // The callers keep each result to return or await it
+  // The test keeps each result, as the callers do, which return it or await it
   const RESULTS_PROMISES: unknown[] = Array.from({ length: CALLS_COUNT })
   const RESULTS_VALUES: unknown[] = Array.from({ length: CALLS_COUNT })
   const RESULTS_THENABLES: unknown[] = Array.from({ length: CALLS_COUNT })
@@ -54,9 +54,8 @@ describe('toPromise perf', () => {
       '[test][toPromise] measured a promise, a value, and an object with a then method' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1179 +/- 254, 7583 +/- 1906, 19121 +/- 4816]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 4800 +/- 0, 31200 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1179 +/- 254, 7583 +/- 1906, 19121 +/- 4816]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 4800 +/- 0, 31200 +/- 0]
   })
 })

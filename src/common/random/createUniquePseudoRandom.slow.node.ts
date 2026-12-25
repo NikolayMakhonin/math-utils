@@ -6,7 +6,7 @@ import {
 
 describe('createUniquePseudoRandom', () => {
   it(
-    'all numbers',
+    'at the largest count, the numbers have the same XOR as all numbers from 0 to count - 1',
     () => {
       const count = UNIQUE_PSEUDO_RANDOM_MAX_COUNT
       const random = createUniquePseudoRandom(count)

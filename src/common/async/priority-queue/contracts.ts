@@ -4,7 +4,7 @@ import type { PromiseLikeOrValue } from 'src/common/types/common'
 
 /** A function that was added to a queue, but cannot start before setReadyToRun(true) */
 export type PriorityQueueTask<T> = {
-  /** Like the promise that run of IPriorityQueue returns */
+  /** Like the promise that the method run of IPriorityQueue returns */
   readonly result: Promise<T>
   /**
    * With true, lets the function start when its turn comes. With false, holds it back until the next call with true. A
@@ -41,9 +41,9 @@ export interface IPriorityQueue {
 
 export interface IPriorityQueueRunTask {
   /**
-   * Like run of IPriorityQueue, but func cannot start before setReadyToRun(true) of the returned task. Until then, the
-   * other functions of the queue run without waiting for it. Among equal priorities, the order of the calls of run and
-   * runTask counts, not the order in which the tasks became ready
+   * Like the method run of IPriorityQueue, but func cannot start before the call setReadyToRun(true) of the returned
+   * task. Until then, the other functions of the queue run without waiting for it. Among equal priorities, the order of
+   * the calls of run and runTask counts, not the order in which the tasks became ready
    */
   runTask<T>(
     func: PriorityQueueRunFunc<T> | null | undefined,

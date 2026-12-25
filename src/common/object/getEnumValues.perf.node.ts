@@ -28,13 +28,13 @@ describe('getEnumValues perf', () => {
   const OPTIONS_FILTER = {
     filter: (value: unknown) => typeof value === 'number' && value % 2 === 0,
   }
-  // A call reads every member of an enum, so each measured function makes many calls against the step of the counter
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   it('getEnumValues on numeric enums, string enums, and numeric enums with a filter', () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = getEnumValues
-    // The callers keep each list, to pick a value from it or to build a set of it
+    // The test puts the list of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
     const result = calcPerformance({
       time: 5000,
@@ -62,9 +62,8 @@ describe('getEnumValues perf', () => {
       '[test][getEnumValues] measured numeric enums, string enums, and numeric enums with a filter' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [139281 +/- 6204, 58352 +/- 4778, 148434 +/- 7634]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [43200 +/- 0, 29600 +/- 0, 43200 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [139281 +/- 6204, 58352 +/- 4778, 148434 +/- 7634]
+    // gc.allocatedBytes.absoluteDiff: [43200 +/- 0, 29600 +/- 0, 43200 +/- 0]
   })
 })

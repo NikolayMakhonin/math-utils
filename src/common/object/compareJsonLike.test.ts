@@ -51,14 +51,14 @@ describe('compareJsonLike', () => {
     test({ a: 1, b: 2 }, { b: 2, a: 1 }, 0)
     test({ a: 2, b: 1 }, { a: 1, b: 2 }, 1)
     test({ b: 1, a: 2 }, { a: 1, b: 2 }, 1)
-    // The smaller key a decides, also where one object lacks it
+    // The smallest key whose values differ, here `a`, decides, also if one of the objects lacks it
     test({ b: 2 }, { a: 1, b: 1 }, -1)
     test({ a: 2 }, { a: 1, b: 1 }, 1)
     test({ a: { b: [1, { c: 2 }] } }, { a: { b: [1, { c: 2 }] } }, 0)
     test({ a: { b: [1, { c: 2 }] } }, { a: { b: [1, { c: 3 }] } }, -1)
   })
 
-  it('null properties', () => {
+  it('a property with the value null or undefined counts as an absent one', () => {
     test({ a: null }, {}, 0)
     test({ a: undefined }, {}, 0)
     test({ a: null }, { a: undefined }, 0)
@@ -69,7 +69,7 @@ describe('compareJsonLike', () => {
     test({ a: { b: null } }, { a: {} }, 0)
   })
 
-  it('special keys', () => {
+  it('compares the keys constructor and __proto__ like other keys, and takes objects without a prototype', () => {
     test(JSON.parse('{"constructor": 1}'), JSON.parse('{"constructor": 1}'), 0)
     test(JSON.parse('{"constructor": 1}'), JSON.parse('{"constructor": 2}'), -1)
     test(JSON.parse('{"constructor": 1}'), {}, 1)

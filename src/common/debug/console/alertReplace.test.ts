@@ -6,8 +6,8 @@ describe('alertReplace', () => {
     vi.unstubAllGlobals()
   })
 
-  // A stub in place of the alert of the environment, because the alert of a browser waits for a person, and Node has
-  // neither alert nor window, which in a page is globalThis
+  // Puts a stub in place of alert, because the alert of a browser waits for a person, and Node.js has none.
+  // Node.js has no window either. In a page, window and globalThis are the same object, so globalThis takes its place
   function stubAlert() {
     const alertStub = vi.fn()
     vi.stubGlobal('alert', alertStub)

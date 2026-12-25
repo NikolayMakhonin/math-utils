@@ -15,8 +15,8 @@ describe('createUniquePseudoRandom', () => {
   }
 
   it('base', () => {
-    // Each count gives its numbers in one fixed order, which a caller continues by passing its last number as startFrom.
-    // The counts up to 4 and the count 6 have no coprime step other than 1 and count - 1.
+    // Each count gives its numbers in one fixed order, which a caller continues by passing its last number as
+    // startFrom. The counts up to 4 and the count 6 have no coprime step other than 1 and count - 1.
     // Their numbers therefore come in order
     test(1, 0, [0])
     test(2, 0, [1, 0])
@@ -38,13 +38,13 @@ describe('createUniquePseudoRandom', () => {
       for (let i = 0; i < count; i++) {
         values.add(random())
       }
-      // The first count values are each number from 0 to count - 1 once
+      // The first `count` calls give each number from 0 to count - 1 exactly once
       expect([values.size, Math.min(...values), Math.max(...values)]).toEqual([
         count,
         0,
         count - 1,
       ])
-      // The next count values repeat the same numbers
+      // The next `count` calls give the same numbers again
       for (let i = 0; i < count; i++) {
         values.add(random())
       }
@@ -53,7 +53,8 @@ describe('createUniquePseudoRandom', () => {
   })
 
   it('starts from a random number by default', () => {
-    // Ten functions of a count of 1000 all give one first number with the probability 1e-27
+    // The test fails by chance if ten functions with the count 1000 all give the same first number. The probability of
+    // this is 1e-27
     const firstValues = new Set<number>()
     for (let i = 0; i < 10; i++) {
       firstValues.add(createUniquePseudoRandom(1000)())

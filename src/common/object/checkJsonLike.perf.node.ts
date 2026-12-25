@@ -4,12 +4,12 @@ import { calcPerformance } from 'rdtsc/node'
 import { checkJsonLike } from './checkJsonLike'
 
 describe('checkJsonLike perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Each measured function checks this many different values, as the callers check different values
   const VALUES_COUNT = 16
 
-  // The values in the form that the callers get them: the values of parsed JSON
+  // The checked data comes out of JSON.parse, as JSON data does
   function createValues(createValue: (index: number) => unknown): unknown[] {
     const values: unknown[] = []
     for (let i = 0; i < VALUES_COUNT; i++) {
@@ -49,9 +49,8 @@ describe('checkJsonLike perf', () => {
       '[test][checkJsonLike] measured every kind of value that passes' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [2349 +/- 355, 2826 +/- 393, 2655 +/- 381, 2142 +/- 317, 19899 +/- 1958]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [2349 +/- 355, 2826 +/- 393, 2655 +/- 381, 2142 +/- 317, 19899 +/- 1958]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

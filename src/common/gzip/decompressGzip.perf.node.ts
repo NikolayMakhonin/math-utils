@@ -8,11 +8,11 @@ import { createJsonBytes } from './-test/createJsonBytes'
 describe('decompressGzip perf', () => {
   // Each measured call decompresses this many different files, as the callers decompress different values
   const FILES_COUNT = 16
-  // A call of isGzipCompressed lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createDecompressCall(minLength: number, level: CompressLevel) {
-    // The inputs in the form that the callers give: the files that compressGzip makes of the values of a cache
+    // Files of JSON texts that compressGzip has made, as a cache stores them
     const files: Uint8Array[] = []
     for (let i = 0; i < FILES_COUNT; i++) {
       files.push(compressGzip(createJsonBytes(i, minLength), { level }))
@@ -60,9 +60,8 @@ describe('decompressGzip perf', () => {
       '[test][decompressGzip] measured files of the levels 6 and 0, and both results of isGzipCompressed' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [73496 +/- 3803, 2278537 +/- 70239, 82491 +/- 3426, 522 +/- 102, 333 +/- 102]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [8192 +/- 0, 48672 +/- 0, 8704 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [73496 +/- 3803, 2278537 +/- 70239, 82491 +/- 3426, 522 +/- 102, 333 +/- 102]
+    // gc.allocatedBytes.absoluteDiff: [8192 +/- 0, 48672 +/- 0, 8704 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

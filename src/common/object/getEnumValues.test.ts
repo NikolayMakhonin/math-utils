@@ -27,7 +27,7 @@ describe('getEnumValues', () => {
     test(MixedEnum, [1, 'A'])
   })
 
-  it('filter', () => {
+  it('gives only the values for which filter returns true, and passes no name of a numeric enum to filter', () => {
     const filterInputs: unknown[] = []
     expect(
       getEnumValues(NumericEnum, {
@@ -42,7 +42,8 @@ describe('getEnumValues', () => {
   })
 
   it('takes an object whose type is an interface', () => {
-    // Unlike a type, an interface has no index signature, so it does not fit Record<string, unknown>
+    // An object typed by an interface does not fit Record<string, unknown>, while one typed by a type alias does,
+    // because TypeScript assumes an index signature only for a type alias
     interface Levels {
       low: 1
       high: 2

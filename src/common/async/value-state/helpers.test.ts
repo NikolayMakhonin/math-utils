@@ -90,11 +90,11 @@ describe('resolveValueStatesFunc', () => {
     })
   })
 
-  it('no states', () => {
+  it('calls func also for an empty list of states', () => {
     expect(resolveValueStatesFunc([], () => 1)).toEqual(toValueState(1))
   })
 
-  it('loading, and the first error of the states', () => {
+  it('is loading if one of the states is, and has the first error of the states', () => {
     const error1 = new Error('error 1')
     const error2 = new Error('error 2')
     // A state can keep its value while it loads again and after a load that failed
@@ -187,7 +187,7 @@ describe('asyncToValueState', () => {
     await test(() => {
       throw error
     }, toValueStateError(error))
-    // A state comes back with all its fields
+    // If valueAsync gives a state in place of a value, the result has all the fields of this state
     const loading = createValueState({
       value: 1,
       hasValue: true,
@@ -221,7 +221,7 @@ describe('asyncToValueState', () => {
     expect(state).toEqual(toLoaded(1))
   })
 
-  it('writes through an updater into the state that it gives', async () => {
+  it('with an updater, writes into the state that the updater has at each write', async () => {
     let state: ValueState<number> | null = null
     let countUpdates = 0
     function updater(
@@ -244,7 +244,7 @@ describe('asyncToValueState', () => {
     const state = createValueState<number>()
     const result = asyncToValueState(Promise.resolve(1), update => {
       update(state)
-      // Such as a subscriber of a store that fails to show the value
+      // The method update of a store throws like this when a subscriber of the store throws at the new value
       if (state.hasValue && !state.hasError) {
         throw error
       }

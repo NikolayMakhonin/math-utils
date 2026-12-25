@@ -27,8 +27,7 @@ function describeValue(value: unknown): string {
     return String(value)
   }
   if (typeof value === 'object' && value !== null) {
-    // The constructor of the prototype, which an own property named
-    // constructor of the object cannot replace
+    // Reads the class from the prototype, because the object can have a property of its own with the name constructor
     const valueClass = Reflect.getPrototypeOf(value)?.constructor
     return typeof valueClass === 'function' && valueClass.name !== ''
       ? `an object of class ${valueClass.name}`

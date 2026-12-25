@@ -15,7 +15,7 @@ describe('convertTimeZone', () => {
     )
   }
 
-  // Node.js changes the local time zone as soon as TZ changes
+  // Node.js takes the local time zone from the environment variable TZ, also when it changes while Node.js runs
   function testLocal(timeZone: string, dates: Date[]) {
     vi.stubEnv('TZ', timeZone)
     expect(new Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(timeZone)

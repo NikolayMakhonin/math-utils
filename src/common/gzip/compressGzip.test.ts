@@ -27,9 +27,10 @@ describe('compressGzip', () => {
     }
   })
 
-  it('data of 100000 bytes at every level', () => {
-    // Longer than the 65535 bytes that one stored block of level 0 holds, and than the 32768 bytes back that a
-    // compressed block can repeat; a text of a few words compresses as text does
+  it('data of 100000 bytes comes back the same from decompressGzip, at every level', () => {
+    // The data is longer than two limits of gzip. A block of level 0 holds at most 65535 bytes, and a compressed block
+    // can repeat bytes that lie at most 32768 bytes before them. A text of a few repeated words compresses like a real
+    // one
     const rnd = new Random(1)
     const words = ['gzip', 'data', 'level', 'block', 'window']
     let text = ''
@@ -39,8 +40,8 @@ describe('compressGzip', () => {
     const data = new TextEncoder().encode(text)
     for (let level = 0; level <= 9; level++) {
       const compressed = compressGzip(data, { level: level as CompressLevel })
-      // The texts, because toEqual compares the 100000 numbers of two arrays one by one, which took 5.4 s for the ten
-      // levels, against 0.13 s for the texts
+      // Compares texts and not arrays, because toEqual compares the numbers of two arrays one by one. For the ten
+      // levels, that took 5.4 s, while the comparison of the texts takes 0.13 s
       expect(new TextDecoder().decode(decompressGzip(compressed))).toBe(text)
     }
   })

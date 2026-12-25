@@ -3,18 +3,17 @@ import { pathNormalize } from 'src/node/fs/pathNormalize'
 import { globGitIgnoreToPicomatch } from './globGitIgnoreToPicomatch'
 
 /**
- * Like globGitIgnoreToPicomatch, but gives a glob of createMatchPath for a line
- * of a .gitignore-like file in the folder at relativePath from the root of the
- * globs: puts the path of that folder in front of the converted line, so that
- * the glob matches the paths that git matches by the line, also for a backslash
- * escape of the line and for characters of glob syntax in the folder, such as
- * the parentheses of (group). A leading ^, which marks an excluded glob of
- * createMatchPath, stays in front. Since createMatchPath reads a leading ! or ^
- * as its marks and a backslash as a slash, the glob comes out wrong for a
- * relativePath that starts with ! or ^, for an anchored line whose path starts
- * with them at an empty relativePath, such as /!name, for an escaped
- * backslash, for a backslash at the end of the line, and for a backslash
- * inside a class such as [\]]
+ * Converts a line of a file like .gitignore into a glob for createMatchPath, where relativePath is the path of the
+ * folder of that file from the root folder of the globs. The glob starts with this path. It matches the same files and
+ * folders as git does by the line, but not what lies inside a folder that it matches.
+ * A character that a backslash escapes in the line matches literally, and so does a character of glob syntax in
+ * relativePath, such as the parentheses of (group).
+ * A ^ at the start of the line, by which createMatchPath excludes paths, stays at the start of the glob.
+ * Some lines give a wrong glob, because createMatchPath takes a ! or ^ at the start for its own marks, and every
+ * backslash for a slash:
+ * - every line, if relativePath starts with ! or ^
+ * - a line such as /!name or /^name, if relativePath is empty
+ * - a line with an escaped backslash, with a backslash at its end, or with a backslash inside a class, such as [\]]
  */
 export function globToRelative(glob: string, relativePath: string): string {
   const exclude = glob.startsWith('^')
@@ -44,11 +43,10 @@ export function globToRelative(glob: string, relativePath: string): string {
   return pattern
 }
 
-// The characters that have a meaning in a glob of picomatch, apart from a !,
-// +, or @, which has one inside the glob only before a ( that this set turns
-// into a class. A class of one such character, such as [(], matches the
-// character itself and holds no backslash, which createMatchPath would turn
-// into a slash
+// The characters that have a meaning in a glob of picomatch, without !, +, and @. Inside a glob, these three have a
+// meaning only before a (, and the function above turns every ( into a class.
+// A class of one character, such as [(], matches the character itself. A backslash would do this too, but
+// createMatchPath would turn it into a slash
 const GLOB_SYNTAX = /[*?[\](){}|]/gu
 // A backslash and the character after it, which the backslash escapes
 const ESCAPED_CHARACTER = /\\(?<character>.)/gu

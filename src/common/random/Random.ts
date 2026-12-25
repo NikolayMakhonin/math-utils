@@ -15,15 +15,16 @@ export function getRandomSeed(): number {
  */
 export function getRandomFunc(seed?: null | number): () => number {
   if (seed == null) {
-    // A function that calls next of a new Random would also give the numbers of Math.random, but its calls took up to
-    // 20% longer, and its creation together with its first call up to 99% longer
+    // A function that calls the method next of a new Random would also give the numbers of Math.random. But its calls
+    // took up to 20% longer, and its creation together with its first call up to 99% longer
     return randomWithoutSeed
   }
   const rnd = new Random(seed)
   return () => rnd.next()
 }
 
-// Unlike Math.random itself, it follows a replacement of Math.random made later, such as the mock of a test
+// It reads Math.random at every call. So if code replaces Math.random later, as a test does by a mock, this function
+// calls the replacement
 function randomWithoutSeed(): number {
   return Math.random()
 }
@@ -42,8 +43,8 @@ export class Random {
       throw new Error(`[random][Random] seed (${seed}) must be an integer`)
     }
     this.#seed = seed
-    // Without a seed, next does not use the state.
-    // When the state held null instead of 0, next took 9 to 14% longer with a seed
+    // Without a seed, the method next does not use the state. The state is 0 then and not null, because with null here,
+    // the calls of next took 9 to 14% longer for the generators that have a seed
     this.#state = seed ?? 0
   }
 
@@ -51,20 +52,20 @@ export class Random {
     return this.#seed
   }
 
-  /** Like next, but gives a seed, an integer from 0 to 2^32 - 1 */
+  /** Like the method next, but gives a seed, an integer from 0 to 2^32 - 1 */
   nextSeed(): number {
     return (this.next() * 2 ** 32) >>> 0
   }
 
   /**
-   * A new Random with a seed of nextSeed. Taking numbers from one of the two never changes the numbers that the other
-   * one gives
+   * Gives a new Random with the seed that nextSeed gives. After that, this Random and the new one are independent: the
+   * numbers that code takes from one of them never change the numbers of the other
    */
   nextRandom(): Random {
     return new Random(this.nextSeed())
   }
 
-  /** The next random number, from 0 to 1 (exclusive) */
+  /** Gives the next random number, which is at least 0 and below 1, like that of Math.random */
   next(): number {
     if (this.#seed == null) {
       return Math.random()

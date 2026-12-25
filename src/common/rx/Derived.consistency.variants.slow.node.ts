@@ -377,7 +377,7 @@ type TestOptions = {
 
 type Value = number | Number | null | undefined
 
-describe('Derived consistency', { timeout: 7 * 60 * 60 * 1000 }, () => {
+describe('Derived consistency', () => {
   it('variants', async () => {
     await testVariants({
       source_emitLastEvent: [undefined, null, false, true],

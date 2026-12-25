@@ -9,8 +9,9 @@ import type {
 } from 'src/common/types/common'
 
 /**
- * Calls func with a new abort signal and aborts the signal once func ends, by a return, a throw, or the settling of
- * the promise that it returns, so that the work that func started with the signal stops
+ * Calls func with a new abort signal, and gives its result or its error. When func ends, it aborts the signal, so that
+ * all work that func has started with this signal stops too. A func that returns a promise ends when this promise
+ * settles
  */
 export function useAbortController<T>(
   func: (abortSignal: IAbortSignalFast) => PromiseLike<T>,

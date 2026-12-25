@@ -6,7 +6,7 @@ import { compareJsonLike } from './compareJsonLike'
 type Pair = [unknown, unknown]
 
 describe('compareJsonLike perf', () => {
-  // A call on two texts lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Each measured function compares this many different pairs of values, as the callers pass different values
   const PAIRS_COUNT = 16
@@ -80,7 +80,7 @@ describe('compareJsonLike perf', () => {
         createRepeatedCall(index => [`value${index}`, `value${index + 1}`]),
         createRepeatedCall(index => [index, index + 1]),
         createRepeatedCall(index => [null, `value${index}`]),
-        // Equal
+        // Equal arrays, and after them equal settings
         createRepeatedCall(index => [
           createNumbers(index),
           createNumbers(index),
@@ -100,9 +100,9 @@ describe('compareJsonLike perf', () => {
       '[test][compareJsonLike] measured texts, numbers, arrays, objects, and a sort of 32 records' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [4419 +/- 205, 10827 +/- 707, 12258 +/- 615, 8829 +/- 615, 90279 +/- 8426, 67610 +/- 3843, 86900 +/- 5236]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 3200 +/- 0, 5120 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [4419 +/- 205, 10827 +/- 707, 12258 +/- 615, 8829 +/- 615, 90279 +/- 8426, 67610 +/- 3843,
+    // 86900 +/- 5236]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 3200 +/- 0, 5120 +/- 0]
   })
 })

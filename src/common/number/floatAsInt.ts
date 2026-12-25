@@ -2,11 +2,11 @@
    0.5, the half between two integers, and 2 ** 51, which the comment of MAX_EXACT_INTEGER explains */
 
 /**
- * Turns a number into an integer count of units of 10 ** -decimals, to store it exactly, as a DECIMAL column of a
- * database does: 1.23 with 2 decimals is 123. Rounds a value with more decimals, a half away from zero: 1.005 is 101,
- * and -1.005 is -101. Gives null for a missing value.
- * Throws when the integer would be above 2251799813685247 (2 ** 51 - 1) or below -2251799813685247, because a float can
- * lose the last digit of such an integer. Throws also for NaN and for decimals that are no integer from 0 to 22
+ * Turns a number into the integer value * 10 ** decimals, so that a database can store it exactly. With 2 decimals,
+ * 1.23 becomes 123. If the number has more decimals than that, it is rounded, and a half goes away from zero. So 1.005
+ * becomes 101, and -1.005 becomes -101. Gives null for null and undefined.
+ * Throws if the integer would be above 2251799813685247 (2 ** 51 - 1) or below -2251799813685247, because the rounding
+ * of larger ones could be wrong by 1. Throws also for NaN, and for decimals that are no integer from 0 to 22
  */
 export function floatAsInt(value: number, decimals: number): number
 export function floatAsInt(
@@ -37,8 +37,8 @@ export function floatAsInt(
 }
 
 /**
- * Turns the integer of floatAsInt back into the number: 123 with 2 decimals is 1.23, for which floatAsInt gives 123
- * again. Gives null for a missing value.
+ * The reverse of floatAsInt. With 2 decimals, 123 becomes 1.23. For every result, floatAsInt with the same decimals
+ * gives the same integer again. Gives null for null and undefined.
  * Throws for a value that is no integer from -2251799813685247 to 2251799813685247 (2 ** 51 - 1), and for decimals that
  * are no integer from 0 to 22
  */

@@ -24,7 +24,7 @@ const CLASSES: Record<string, <T>(options: LazyOptions<T>) => LazyLike<T>> = {
 
 for (const [name, create] of Object.entries(CLASSES)) {
   describe(`${name}, one id`, () => {
-    it('value', () => {
+    it('calls func at every run, but with persistValue only at the first run', () => {
       let countCalls = 0
       function func() {
         countCalls++
@@ -38,7 +38,7 @@ for (const [name, create] of Object.entries(CLASSES)) {
       expect(lazyPersist.run()).toBe(3)
     })
 
-    it('keeps any value, also one that reads as no value', () => {
+    it('keeps every value with persistValue, also undefined, null, false, 0, and a function', () => {
       function test(value: unknown) {
         let countCalls = 0
         const lazy = create({
@@ -63,7 +63,7 @@ for (const [name, create] of Object.entries(CLASSES)) {
       test(() => 1)
     })
 
-    it('promise', async () => {
+    it('gives a pending promise of func to all runs, and a kept value without a promise', async () => {
       let countCalls = 0
       function func() {
         countCalls++
@@ -122,7 +122,7 @@ for (const [name, create] of Object.entries(CLASSES)) {
       }
     })
 
-    it('set', () => {
+    it('the method set replaces a kept value or error, and throws without persistValue', () => {
       const lazy = create({ func: () => 1, persistValue: true })
       lazy.set(2)
       expect(lazy.run()).toBe(2)
@@ -149,7 +149,7 @@ for (const [name, create] of Object.entries(CLASSES)) {
       )
     })
 
-    it('set during a run', async () => {
+    it('a call of the method set during a run changes the later runs, but not the result of this run', async () => {
       const error = new Error('error')
       async function test(persistError: boolean, isRejected: boolean) {
         const end = new ManualPromise<number>()
@@ -161,7 +161,7 @@ for (const [name, create] of Object.entries(CLASSES)) {
         const promise = lazy.run()
         lazy.set(2)
         expect(lazy.run()).toBe(2)
-        // The end of the run leaves the value of set in place
+        // The end of the run does not replace the value that the method set has given
         if (isRejected) {
           end.reject(error)
           await expect(promise).rejects.toBe(error)
@@ -185,19 +185,19 @@ for (const [name, create] of Object.entries(CLASSES)) {
       expect(await lazy.run()).toBe(2)
     })
 
-    it('set of a promise', async () => {
+    it('a promise given to the method set counts like a promise of func', async () => {
       const lazy = create({ func: () => 1, persistValue: true })
       lazy.set(Promise.resolve(2))
       expect(await lazy.run()).toBe(2)
       expect(lazy.run()).toBe(2)
-      // The last set counts
+      // The last call of the method decides
       lazy.set(Promise.resolve(3))
       lazy.set(4)
       expect(lazy.run()).toBe(4)
       lazy.set(5)
       lazy.set(Promise.resolve(6))
       expect(await lazy.run()).toBe(6)
-      // An error is kept with persistError alone, as an error of func
+      // Without persistError, the error of the promise is not kept, so the run after it calls func
       const error = new Error('error')
       lazy.set(Promise.reject(error))
       await expect(lazy.run()).rejects.toBe(error)
@@ -213,7 +213,7 @@ for (const [name, create] of Object.entries(CLASSES)) {
       await expect(lazyPersistError.run()).rejects.toBe(error)
     })
 
-    it('reads a thenable as await does, also one whose then returns nothing or calls back at once', async () => {
+    it('reads a thenable as await does, also if its then method returns nothing or calls back at once', async () => {
       const thenables: unknown[] = [
         {
           then(resolve: (value: number) => void) {
@@ -245,7 +245,10 @@ for (const [name, create] of Object.entries(CLASSES)) {
   })
 }
 
-/** Gives the value that func throws in a list, because it can be undefined, or an empty list */
+/**
+ * Gives a list with the value that func throws, or an empty list if func does not throw. It is a list, because func can
+ * throw undefined
+ */
 function getThrown(func: () => unknown): unknown[] {
   try {
     func()

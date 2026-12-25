@@ -214,8 +214,8 @@ describe('PriorityQueue', () => {
 
   it('an abort rejects at once what waits, and func never starts', async () => {
     /**
-     * Adds a function by run, a ready task, and a task that is not ready, all with one signal. The signal aborts before
-     * they are added if isAbortedBefore is true, and while they wait otherwise
+     * Adds a function by the method run, a ready task, and a task that is not ready, all with one signal. The signal
+     * aborts before they are added if isAbortedBefore is true, and while they wait otherwise
      */
     async function test(isAbortedBefore: boolean) {
       const queue = new PriorityQueue()

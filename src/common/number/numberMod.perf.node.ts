@@ -17,7 +17,7 @@ describe('numberMod perf', () => {
     FRACTIONS_NON_NEGATIVE.push(i * 3 + 0.25)
     FRACTIONS_NEGATIVE.push(-0.25 - i * 3)
   }
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(values: number[]) {
@@ -48,9 +48,8 @@ describe('numberMod perf', () => {
       '[test][numberMod] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [3024 +/- 0, 3105 +/- 0, 3033 +/- 39, 3132 +/- 0]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [3024 +/- 0, 3105 +/- 0, 3033 +/- 39, 3132 +/- 0]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

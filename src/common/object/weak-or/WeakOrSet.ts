@@ -1,8 +1,8 @@
 import { isWeakKey } from './isWeakKey'
 
 /**
- * A set of values of any type that holds an object or a function weakly, as WeakSet does, and every other value, a
- * symbol too, strongly, as Set does
+ * Like WeakSet, but takes values of any type. It holds a value weakly if it is an object or a function, as WeakSet
+ * does, and holds every other value strongly, as Set does, also a symbol
  */
 export interface IWeakOrSet<T> {
   has(value: T): boolean

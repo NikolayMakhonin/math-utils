@@ -36,7 +36,7 @@ describe('deepEqualJsonLikeMap', () => {
     test(new Map([['x', { a: [1] }]]), new Map([['x', { a: [2] }]]), false)
   })
 
-  it('null values', () => {
+  it('a key with the value null or undefined counts as an absent one', () => {
     test(new Map([['x', null]]), new Map(), true)
     test(new Map([['x', undefined]]), new Map(), true)
     test(new Map([['x', null]]), new Map([['x', undefined]]), true)

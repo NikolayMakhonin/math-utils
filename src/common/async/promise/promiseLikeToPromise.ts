@@ -5,8 +5,8 @@ import type {
 import { isPromiseLike } from './isPromiseLike'
 
 /**
- * Like Promise.resolve for an object or a function with a then method, but calls its then at once, returns a promise
- * as it is, and returns any other value as it is, without a promise
+ * Turns an object or a function with a then method into a promise, as Promise.resolve does, but calls this method at
+ * once. Gives back a native promise and every other value as they are, so 1 comes back as 1 and not as a promise
  */
 export function promiseLikeToPromise<T>(value: PromiseLike<T>): Promise<T>
 export function promiseLikeToPromise<T>(
@@ -20,8 +20,8 @@ export function promiseLikeToPromise<T>(
     return value
   }
   if (isPromiseLike(value)) {
-    // With the promise and its executor created here, every call allocated 40 bytes and took 24 to 29% longer on a value
-    // that is not a thenable, which creates no promise
+    // A function of its own creates the promise. With `new Promise` in this place, a call allocated 40 bytes and took
+    // 24 to 29% longer also for a value without a then method, for which no promise is created
     return thenableToPromise(value)
   }
   return value

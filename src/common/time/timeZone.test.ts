@@ -19,7 +19,7 @@ describe('convertTimeZone', () => {
   const NEW_YORK = 'America/New_York'
   const TOKYO = 'Asia/Tokyo'
 
-  it('the clocks of timeZoneFrom change between date and the result', () => {
+  it('is right also if the clocks of timeZoneFrom change between date and the result', () => {
     // The clocks of Berlin go from 02:00 to 03:00 at 01:00 UTC. Tokyo shows 03:00, as Berlin does at 01:00 UTC
     test('2024-03-30T18:00:00Z', BERLIN, TOKYO, '2024-03-31T01:00:00Z')
     // New York shows 01:00, as Berlin does at 00:00 UTC
@@ -42,7 +42,7 @@ describe('convertTimeZone', () => {
     test('2024-10-27T01:30:00Z', BERLIN, BERLIN, '2024-10-27T01:30:00Z')
   })
 
-  it('an offset with seconds', () => {
+  it('is right also for a time zone whose offset from UTC has seconds', () => {
     // The clocks of Monrovia were 44 minutes and 30 seconds behind UTC until 1972
     const monrovia = 'Africa/Monrovia'
     test('1970-01-01T00:00:00Z', 'UTC', monrovia, '1969-12-31T23:15:30Z')
@@ -87,7 +87,7 @@ describe('convertTimeZone', () => {
       return (date: Date) => format.format(date)
     }
 
-    // Every half an hour from hours before the change to hours after it
+    // Gives a date for every half an hour, from `hours` hours before the change to `hours` hours after it
     function getDates(change: string, hours: number) {
       return Array.from(
         { length: hours * 4 + 1 },
@@ -140,7 +140,7 @@ describe('convertTimeZone', () => {
     }
   })
 
-  it('the clocks of timeZoneTo change near date', () => {
+  it('is right also if the clocks of timeZoneTo change near date', () => {
     // The clocks of New York go from 02:00 to 03:00 at 07:00 UTC
     test('2024-03-10T06:30:00Z', 'UTC', NEW_YORK, '2024-03-10T01:30:00Z')
     test('2024-03-10T07:30:00Z', 'UTC', NEW_YORK, '2024-03-10T03:30:00Z')
@@ -168,7 +168,7 @@ describe('convertTimeZone', () => {
     )
   })
 
-  it('the local time zone', () => {
+  it('null as a time zone means the local one', () => {
     const date = new Date('2020-01-01T00:00:00Z')
     const time = date.getTime()
     const localOffset = -date.getTimezoneOffset() * 60 * 1000

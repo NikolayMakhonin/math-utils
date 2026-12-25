@@ -17,7 +17,7 @@ describe('promiseLikeToPromise', () => {
     test({ then: 1 })
   })
 
-  it('an object with a then method becomes a promise that calls its then at once and settles as it does', async () => {
+  it('turns an object with a then method into a promise, and calls this method at once', async () => {
     let thenCalls = 0
     const resolved = promiseLikeToPromise<unknown>({
       then(onFulfilled: (value: number) => void) {
@@ -46,7 +46,7 @@ describe('promiseLikeToPromise', () => {
     ).rejects.toBe(error)
   })
 
-  it('types the result as a promise for a promise, and as a promise or a value for either of them', () => {
+  it('the type of the result is a promise if the argument is one, and a promise or a value if the argument can be either', () => {
     function promiseOrValue(): PromiseOrValue<number> {
       return 1
     }

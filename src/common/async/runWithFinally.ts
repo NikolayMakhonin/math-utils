@@ -7,8 +7,7 @@ import { isPromiseLike } from './promise/isPromiseLike'
 import { promiseLikeToPromise } from './promise/promiseLikeToPromise'
 
 /**
- * Runs the code below as an async function would, but returns or throws without a promise
- * while init, func, and onFinally return no promise:
+ * Does the same as an async function with this body:
  * ```
  * const context = await init()
  * try {
@@ -17,6 +16,8 @@ import { promiseLikeToPromise } from './promise/promiseLikeToPromise'
  *   await onFinally()
  * }
  * ```
+ * But if none of init, func, and onFinally returns a promise, it returns or throws at once, without a promise.
+ * Without init, func gets undefined. Without onFinally, nothing runs after func
  */
 export function runWithFinally<Context, Result>(
   init: (() => PromiseLikeOrValue<Context>) | null | undefined,
@@ -50,8 +51,8 @@ export function runWithFinally<Context, Result>(
   )
 }
 
-// The part of runWithFinally after init, a function of the module, so that a call creates no closure and no context
-// for func and onFinally: in a synchronous call this spared 64 bytes and 7 to 21% of the time
+// The part of runWithFinally after init. It is a function of the module, because a function inside runWithFinally would
+// be created anew by every call, which took 64 bytes and 8 to 27% more time in a synchronous call
 // eslint-disable-next-line sonarjs/function-return-type -- It returns without a promise while func and onFinally return no promise, by design
 function runFuncWithFinally<Context, Result>(
   func: (context: Context) => PromiseLikeOrValue<Result>,

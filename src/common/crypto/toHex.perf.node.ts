@@ -19,13 +19,13 @@ describe('toHex perf', () => {
     return views
   }
 
-  // The new Uint8Array of 32 bytes that sha256 gives for each hash
+  // Arrays of 32 bytes, the length of a hash of sha256
   const VIEWS_HASH = createViews(32)
-  // A long input, the worst case of other callers
+  // Long arrays, the worst case of other callers
   const VIEWS_LONG = createViews(1024)
-  // The test looks a result up as a use of the string
+  // The test looks up every result in this set, so that the engine cannot skip the work of making the result
   const RESULTS = new Set([...VIEWS_HASH, ...VIEWS_LONG].map(o => toHex(o)))
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(views: Uint8Array[]) {
@@ -57,9 +57,8 @@ describe('toHex perf', () => {
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
     // Node v22.22.2 has no Uint8Array.toHex, so these numbers are of the code for the platforms without it.
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [85402 +/- 1997, 1487592 +/- 9472]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [34400 +/- 0, 224800 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [85402 +/- 1997, 1487592 +/- 9472]
+    // gc.allocatedBytes.absoluteDiff: [34400 +/- 0, 224800 +/- 0]
   })
 })

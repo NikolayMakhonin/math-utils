@@ -7,8 +7,8 @@
 
 /**
  * Replaces each rgb() and rgba() color in a CSS value by a form that is easier to read and to edit: its hex digits, and
- * its alpha as a percent after a slash, so rgba(255, 0, 0, 0.5) becomes #ff0000/50. An alpha keeps three decimals.
- * hexToRgba turns the result back into CSS.
+ * its alpha as a percent after a slash. So rgba(255, 0, 0, 0.5) becomes #ff0000/50. The alpha is rounded to three
+ * decimals. The form with a slash is no CSS, but hexToRgba turns it back into CSS.
  * A color whose components are no whole numbers, such as percents or var(), stays as it is, like any other text.
  * Throws for a component above 255 and for an alpha outside 0 to 1
  */
@@ -50,19 +50,20 @@ function componentToHex(component: string, color: string): string {
 }
 
 /**
- * Replaces each hex color with an alpha in a CSS value by rgba(): #ff0000/50, the form that rgbaToHex gives, by
- * rgba(255, 0, 0, 0.5), and also #f008 and #ff000080, whose last digits are the alpha. The alpha gets up to three
- * decimals. Every other text stays as it is, a hex color without an alpha included.
- * Throws for a percent outside 0 to 100 and for a color with both kinds of alpha
+ * Turns each hex color that has an alpha into rgba(). The alpha can be a percent after a slash, as rgbaToHex writes it,
+ * so #ff0000/50 becomes rgba(255, 0, 0, 0.5). It can also be the last hex digits, as in #f008 and #ff000080. In rgba(),
+ * the alpha is rounded to three decimals. Every other text stays as it is, also a hex color without an alpha.
+ * Throws for a percent outside 0 to 100, and for a color that has an alpha of both kinds
  */
 export function hexToRgba(value: string): string {
   return value.replace(HEX_COLOR, hexColorToRgba)
 }
 
-// The id in a link, such as url(#fade) or url(masks.svg#fade), can read as hex digits, but is no color. So the first
-// alternative takes the # right after url( out of the search, and \B leaves out a # after a letter
+// The id in a link, such as url(#fade) or url(masks.svg#fade), can look like a color. So the first alternative takes a
+// # that stands right after url(, and the second one, which finds the colors, cannot match there any more. A # that
+// follows a letter, as in the second link, is refused by \B
 const HEX_COLOR =
-  // eslint-disable-next-line sonarjs/regex-complexity -- Most of it are the counts of digits of a color, which conditions in the function would check in more code
+  // eslint-disable-next-line sonarjs/regex-complexity -- The complexity comes mostly from the allowed counts of digits. Checks of these counts in the function would take more code
   /url\(\s*["']?#|\B#([a-f\d]{8}|[a-f\d]{6}|[a-f\d]{3,4})(?:\/([\d.]*\d))?\b/gi
 
 function hexColorToRgba(

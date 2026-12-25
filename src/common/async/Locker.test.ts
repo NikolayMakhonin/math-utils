@@ -63,7 +63,7 @@ describe('Locker', () => {
     expect(locker.hasQueued).toBe(false)
   })
 
-  it('a result whose then throws when it is read frees the lock', () => {
+  it('frees the lock also if the result throws when its then property is read', () => {
     const locker = new Locker()
     const result = {
       get then() {
@@ -74,7 +74,7 @@ describe('Locker', () => {
     expect(locker.hasQueued).toBe(false)
   })
 
-  it('waits for a thenable as await does, also for one whose then returns nothing', async () => {
+  it('waits for a thenable as await does, also if its then method returns nothing', async () => {
     const locker = new Locker()
     const events: string[] = []
     const end = new ManualPromise<number>()
@@ -245,7 +245,7 @@ describe('Locker and LockerWithId', () => {
     kinds.forEach((kind, i) => {
       call(`${i} ${kind}`, kind)
     })
-    // An operation adds the result of its nested call before its own one settles
+    // The list `results` grows during the loop, because an operation adds the result of its nested call while it runs
     for (let i = 0; i < results.length; i++) {
       const [result] = await results[i]
       const isError = /throw|reject/u.test(calls[i])

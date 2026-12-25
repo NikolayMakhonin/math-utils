@@ -4,11 +4,11 @@ import { calcPerformance } from 'rdtsc/node'
 import { deepCloneJsonLike } from './deepCloneJsonLike'
 
 describe('deepCloneJsonLike perf', () => {
-  // A call on a text lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Each measured function copies this many different values, as the callers pass different values
   const VALUES_COUNT = 16
-  // The callers keep each copy
+  // The test keeps each copy, as the callers do
   let output: unknown = null
 
   function createRepeatedCall(createValue: (index: number) => unknown) {
@@ -58,9 +58,8 @@ describe('deepCloneJsonLike perf', () => {
       '[test][deepCloneJsonLike] measured settings, an array of 8 records, an array of 8 numbers, a text, and null' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [107302 +/- 2121, 518476 +/- 20601, 63642 +/- 2145, 6516 +/- 216, 1008 +/- 39]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [29600 +/- 0, 88800 +/- 0, 18400 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [107302 +/- 2121, 518476 +/- 20601, 63642 +/- 2145, 6516 +/- 216, 1008 +/- 39]
+    // gc.allocatedBytes.absoluteDiff: [29600 +/- 0, 88800 +/- 0, 18400 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

@@ -29,7 +29,7 @@ describe('waitMicrotasks', () => {
     }
   })
 
-  it('resolves waits that run at once in their order, each after the microtasks of the one before', async () => {
+  it('waits that run at the same time end in the order of their calls, and the code after each wait runs its microtasks before the next wait ends', async () => {
     async function checkOrder() {
       const order: number[] = []
       await Promise.all(
@@ -65,7 +65,7 @@ describe('waitMicrotasks', () => {
     await expect(waitMicrotasks(abortController.signal)).rejects.toBe('reason')
   })
 
-  it('settles as a promise that settles before the wait ends, and resolves while the promise is pending', async () => {
+  it('settles as the given promise does if it settles before the end of the wait, and otherwise resolves at the end', async () => {
     const order: string[] = []
     await Promise.all([
       waitMicrotasks().then(() => order.push('wait')),

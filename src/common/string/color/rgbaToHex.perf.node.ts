@@ -8,7 +8,8 @@ describe('rgbaToHex perf', () => {
   // Each call gets another text, as callers pass different values
   const TEXTS_COUNT = 16
 
-  // The texts come out of JSON.parse, as texts of data do, because V8 interns a literal
+  // The texts come out of JSON.parse, as the texts of data do. Texts written in the code would not do, because V8
+  // stores them in another way (it interns them), which can change the speed
   function createTexts(createText: (index: number) => string): string[] {
     return Array.from(
       { length: TEXTS_COUNT },
@@ -25,11 +26,12 @@ describe('rgbaToHex perf', () => {
   const HEX = createTexts(i => `#ff00${(i + 16).toString(16)}`)
   const HEX_ALPHA = createTexts(i => `#ff00${(i + 16).toString(16)}/50`)
 
-  // A lookup of the result joins its parts into one text, as writing it into a stylesheet does
+  // V8 keeps a result as separate parts until code needs its characters. A lookup in this set makes V8 join them, as
+  // writing the result into a stylesheet does
   const RESULTS = new Set(['#ff0000/50', 'rgba(255, 0, 0, 0.5)'])
 
-  // A helper of its own for each function, because the closures of one function literal share their feedback in V8,
-  // so a call site that saw both functions would make real calls, while a caller calls one of them directly
+  // Each function has a helper of its own. In a common helper, V8 would see several functions at the same call, so it
+  // could not inline them. In real code, it can, because a call there calls one function
   function createRepeatedRgbaToHex(texts: string[]) {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = rgbaToHex
@@ -76,9 +78,9 @@ describe('rgbaToHex perf', () => {
       '[test][rgbaToHex] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [28089 +/- 911, 160389 +/- 1423, 221472 +/- 3490, 27981 +/- 795, 473724 +/- 717, 97212 +/- 2494, 284130 +/- 3277]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 48800 +/- 0, 0 +/- 0, 0 +/- 0, 25600 +/- 0, 59200 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [28089 +/- 911, 160389 +/- 1423, 221472 +/- 3490, 27981 +/- 795, 473724 +/- 717,
+    // 97212 +/- 2494, 284130 +/- 3277]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 48800 +/- 0, 0 +/- 0, 0 +/- 0, 25600 +/- 0, 59200 +/- 0]
   })
 })

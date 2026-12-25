@@ -17,8 +17,8 @@ describe('prime perf', () => {
   // No divisor ends the loop of isPrime for a prime, so the largest prime takes the most divisions
   const LARGEST_PRIME = 2147483647
 
-  // A helper of its own for each function, because the closures of one function literal share their feedback in V8,
-  // so a call site that saw all functions would make real calls, while a caller calls one of them directly
+  // Each function has a helper of its own. In a common helper, V8 would see several functions at the same call, so it
+  // could not inline them. In real code, it can, because a call there calls one function
   function createRepeatedIsPrime(values: number[]) {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = isPrime
@@ -75,10 +75,9 @@ describe('prime perf', () => {
       '[test][prime] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1098 +/- 39, 12654 +/- 39, 12690 +/- 0, 72009 +/- 0,
-    //   1854 +/- 39, 201114 +/- 39, 2151 +/- 39, 207810 +/- 271]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1098 +/- 39, 12654 +/- 39, 12690 +/- 0, 72009 +/- 0,
+    // 1854 +/- 39, 201114 +/- 39, 2151 +/- 39, 207810 +/- 271]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

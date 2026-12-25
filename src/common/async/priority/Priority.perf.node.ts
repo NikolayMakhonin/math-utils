@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { type Priority, priorityCompare, priorityCreate } from './Priority'
 
 describe('Priority perf', () => {
-  // One call lasts only a few steps of the counter that measures the time, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
   const create = priorityCreate
@@ -15,9 +15,9 @@ describe('Priority perf', () => {
     // default. Every level of folders adds two parts: 2, which marks a folder, and the index of the folder
     const folderAbove = createPriority([0, 2, 5, 2, 1, 2, 8], null)
     const folder = createPriority([2, 4], folderAbove)
-    // A folder of the same walk. Its priority differs from that of folder at the third part
+    // A folder of the same walk. Its priority differs from that of `folder` at the third part
     const folderOfWalk = createPriority([0, 2, 6, 2, 1, 2, 8, 2, 4], null)
-    // A folder of a walk with the priority 1. Its priority differs from that of folder at the first part
+    // A folder of a walk with the priority 1. Its priority differs from that of `folder` at the first part
     const folderOfLaterWalk = createPriority([1, 2, 5, 2, 1, 2, 8, 2, 4], null)
     const items = createItems(folder, 0)
     const nulls = items.map(() => null)
@@ -28,7 +28,7 @@ describe('Priority perf', () => {
       timeGc: 1000,
       funcs: [
         () => {},
-        // The items of folder against the items of each of the four folders
+        // The items of `folder` against the items of each of the four folders
         createRepeatedCompare(items, createItems(folder, 50)),
         createRepeatedCompare(items, createItems(folderAbove, 50)),
         createRepeatedCompare(items, createItems(folderOfWalk, 50)),
@@ -38,7 +38,7 @@ describe('Priority perf', () => {
           createIndexes(0).map(index => create(index)),
           createIndexes(50).map(index => create(index)),
         ),
-        // No priority against the items of folder, and against no priority
+        // No priority against the priorities of the items of `folder`, and no priority against no priority
         createRepeatedCompare(nulls, items),
         createRepeatedCompare(nulls, nulls),
         () => {

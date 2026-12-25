@@ -15,7 +15,7 @@ describe('formatDate', () => {
     test(new Date(8.64e15), 'UTC', '275760-09-13 00:00:00')
   })
 
-  it('time zone', () => {
+  it('gives the time of timeZone, and without it the time of the local time zone', () => {
     test(new Date('2020-01-02T03:04:05Z'), 'Asia/Tokyo', '2020-01-02 12:04:05')
     test(new Date('2020-01-02T20:00:00Z'), 'Asia/Tokyo', '2020-01-03 05:00:00')
     test(
@@ -27,19 +27,19 @@ describe('formatDate', () => {
     test(date, null, '2020-01-02 03:04:05')
   })
 
-  it('separators', () => {
+  it('dateTimeSeparator replaces the space, and timeSeparator replaces the colons', () => {
     const date = new Date('2020-01-02T03:04:05Z')
     expect(formatDate(date, 'UTC', 'T')).toBe('2020-01-02T03:04:05')
     expect(formatDate(date, 'UTC', '_', '-')).toBe('2020-01-02_03-04-05')
   })
 
-  it('invalid date', () => {
+  it("gives 'Invalid Date' for an invalid date", () => {
     test(new Date(NaN), 'UTC', 'Invalid Date')
     test(new Date(NaN), null, 'Invalid Date')
     test(new Date(NaN), 'Asia/Tokyo', 'Invalid Date')
   })
 
-  it('Invalid Date when timeZone moves the date out of the range of Date', () => {
+  it("gives 'Invalid Date' if the time of timeZone lies outside the range of Date", () => {
     test(new Date(8.64e15), 'Asia/Tokyo', 'Invalid Date')
   })
 

@@ -5,7 +5,7 @@ import { AbortControllerFast } from '@flemist/abort-controller-fast'
 import { combineAbortSignals } from './combineAbortSignals'
 
 describe('combineAbortSignals perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   const SIGNALS_COUNT = 16
 
@@ -33,7 +33,7 @@ describe('combineAbortSignals perf', () => {
       timeGc: 1000,
       funcs: [
         () => {},
-        // Signals that code checks once
+        // Combined signals that code reads only once, to check for an abort
         () => {
           let count = 0
           for (let i = 0; i < CALLS_COUNT; i++) {
@@ -53,7 +53,7 @@ describe('combineAbortSignals perf', () => {
             unsubscribe()
           }
         },
-        // The same at the same time on one combined signal
+        // Operations that end without an abort too, but all of them run at one time and share one combined signal
         () => {
           const combined = target(signals1[1], signals2[1])
           const unsubscribes = callbacks.map(o => combined.subscribe(o))
@@ -88,9 +88,8 @@ describe('combineAbortSignals perf', () => {
       '[test][combineAbortSignals] measured every use of a combined signal' +
         `\nresult:\n${inspect(result, { depth: null })}\nabortsCount: ${abortsCount}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [6591 +/- 1074, 89183 +/- 3372, 18445 +/- 625, 109834 +/- 4238, 1035 +/- 39]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [28000 +/- 0, 116800 +/- 0, 21888 +/- 0, 161600 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [6591 +/- 1074, 89183 +/- 3372, 18445 +/- 625, 109834 +/- 4238, 1035 +/- 39]
+    // gc.allocatedBytes.absoluteDiff: [28000 +/- 0, 116800 +/- 0, 21888 +/- 0, 161600 +/- 0, 0 +/- 0]
   })
 })

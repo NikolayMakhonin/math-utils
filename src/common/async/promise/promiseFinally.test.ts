@@ -53,7 +53,7 @@ describe('promiseFinally', () => {
     ])
   })
 
-  it('reads a thenable of onFinally as promise.finally does, also one whose then returns nothing', async () => {
+  it('reads a thenable of onFinally as promise.finally does, also if its then method returns nothing', async () => {
     const thenable = {
       then(onFulfilled: () => void) {
         queueMicrotask(onFulfilled)
@@ -82,7 +82,7 @@ describe('promiseFinally', () => {
     ).rejects.toBe(error)
   })
 
-  it('an object with a then method and without finally', async () => {
+  it('takes also an object that has a then method and no finally method', async () => {
     const promise = Promise.resolve(2)
     const thenable: PromiseLike<number> = {
       then: (onFulfilled, onRejected) => promise.then(onFulfilled, onRejected),

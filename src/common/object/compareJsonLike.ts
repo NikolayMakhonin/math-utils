@@ -5,14 +5,15 @@ import { isPlainObject } from './isPlainObject'
    comparator, so the order is the same in every locale */
 
 /**
- * A total order of JSON data, as a comparator for Array.prototype.sort. It returns 0 exactly when deepEqualJsonLike
- * returns true, so null, undefined, and an absent property are equal, and the order of the keys does not matter.
- * Different kinds of values go in the order null, false, true, numbers, arrays, objects, strings. Two strings go by
- * their first different code unit, two arrays by their first different item, and two objects by the smallest key whose
- * values differ.
- * Throws when it compares a value that JSON cannot hold exactly, such as an object of a class, a function, or NaN,
- * with a value that is not identical (===) to it. A value that it skips, because it cannot change the order, gives no
- * error
+ * A comparator of JSON data for Array.prototype.sort. It returns 0 exactly when deepEqualJsonLike returns true. So
+ * null, undefined, and an absent property are equal, and the order of the keys does not matter.
+ * Values of different kinds are sorted in the order null, false, true, numbers, arrays, objects, strings.
+ * Of two numbers, the smaller one comes first. Of two strings, the first different code unit decides, and of two
+ * arrays, the first different item. If one of them is the beginning of the other, the shorter one comes first. Of two
+ * objects, the smallest key whose values differ decides.
+ * Throws when it compares a value that JSON cannot hold exactly, such as an object of a class, a function, or NaN, with
+ * a value that is not identical (===) to it. It can skip values that would not change the result, and a skipped value
+ * never gives an error
  */
 export function compareJsonLike(a: unknown, b: unknown): CompareResult {
   if (a === b) {
@@ -37,8 +38,8 @@ function compareArrays(a: unknown[], b: unknown[]): CompareResult {
   for (let i = 0; i < length; i++) {
     const itemA = a[i]
     const itemB = b[i]
-    // The check of identity repeats the first one of compareJsonLike, because without it here equal arrays of 8 numbers
-    // took up to 27% longer
+    // The function compareJsonLike begins with the same check of itemA === itemB. But without the check here, equal
+    // arrays of 8 numbers took up to 27% longer
     const result = itemA === itemB ? 0 : compareJsonLike(itemA, itemB)
     if (result !== 0) {
       return result
@@ -69,12 +70,12 @@ function compareObjects(
       }
     }
   }
-  // At a key that a lacks, a reads as null, which goes before every other value
+  // A key that `a` lacks counts as a null value of `a`, and null goes before every other value
   return hasMissingKeyBefore(a, b, minKey) ? -1 : minKeyResult
 }
 
-// Whether b holds a value other than null at a key that a lacks and that goes before minKey. A minKey of null sets no
-// limit
+// Whether `b` holds a value other than null at a key that `a` lacks and that is smaller than minKey. If minKey is null,
+// every key counts as smaller
 function hasMissingKeyBefore(
   a: Record<string, unknown>,
   b: Record<string, unknown>,
@@ -94,7 +95,7 @@ function hasMissingKeyBefore(
 }
 /* eslint-enable sonarjs/strings-comparison */
 
-// Compares two numbers, or two values by the places of their kinds in the order
+// Compares two numbers, or two values of different kinds by the ranks that getKindRank gives these kinds
 function compareKinds(a: unknown, b: unknown): CompareResult {
   checkJsonLike(a, 'compareJsonLike')
   checkJsonLike(b, 'compareJsonLike')
@@ -103,12 +104,13 @@ function compareKinds(a: unknown, b: unknown): CompareResult {
   }
   const rankA = getKindRank(a)
   const rankB = getKindRank(b)
-  // The ranks are equal for null with undefined
+  // Equal ranks mean here that one value is null and the other undefined. All other pairs of one kind have got their
+  // result before
   return rankA < rankB ? -1 : rankA > rankB ? 1 : 0
 }
 
-/* eslint-disable @typescript-eslint/no-magic-numbers -- The numbers are the places in the order, from the first to the
-   last line */
+/* eslint-disable @typescript-eslint/no-magic-numbers -- The numbers are the places of the kinds in the order that the
+   doc of compareJsonLike gives */
 function getKindRank(value: unknown): number {
   if (value == null) {
     return 0

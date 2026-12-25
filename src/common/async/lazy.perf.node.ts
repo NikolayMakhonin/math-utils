@@ -4,8 +4,8 @@ import { calcPerformance, calcPerformanceAsync } from 'rdtsc/node'
 import { Lazy, LazyWithId } from './lazy'
 
 describe('lazy perf', () => {
-  // A call lasts a few steps of the counter, and calcPerformanceAsync awaits each measured function, so each measured
-  // function makes many calls
+  // The time is measured in steps of a counter, and calcPerformanceAsync adds the time of an await to each measured
+  // function. Each measured function makes many calls, beside which a step and an await are short
   const CALLS_COUNT = 100
   const IDS_COUNT = 16
 
@@ -42,7 +42,7 @@ describe('lazy perf', () => {
           }
           return sum
         },
-        // Set and the run after it
+        // A call of the method set, and the run after it
         () => {
           let sum = 0
           for (let i = 0; i < CALLS_COUNT; i++) {
@@ -68,10 +68,9 @@ describe('lazy perf', () => {
       '[test][lazy] measured the values of Lazy' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [378 +/- 67, 513 +/- 67, 5382 +/- 471, 3294 +/- 268, 9605 +/- 1403]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 21640 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [378 +/- 67, 513 +/- 67, 5382 +/- 471, 3294 +/- 268, 9605 +/- 1403]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 21640 +/- 0]
   })
 
   it('LazyWithId: a kept number, a kept object, a value that is not kept, set', () => {
@@ -111,7 +110,7 @@ describe('lazy perf', () => {
           }
           return sum
         },
-        // Set and the run after it
+        // A call of the method set, and the run after it
         () => {
           let sum = 0
           for (let i = 0; i < CALLS_COUNT; i++) {
@@ -126,14 +125,13 @@ describe('lazy perf', () => {
       '[test][lazy] measured the values of LazyWithId' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1638 +/- 102, 2304 +/- 140, 6399 +/- 335, 6498 +/- 369]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1638 +/- 102, 2304 +/- 140, 6399 +/- 335, 6498 +/- 369]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 
   it('awaited promises that are not kept', async () => {
-    // A settled promise keeps no reaction of a call
+    // All calls can use the same settled promise, because it does not store the handlers of a call
     const resolved = Promise.resolve(1)
     const lazy = new Lazy({ func: () => resolved })
     const lazyWithId = new LazyWithId<number, number>({ func: () => resolved })
@@ -162,9 +160,8 @@ describe('lazy perf', () => {
       '[test][lazy] measured awaited promises that are not kept' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [36024 +/- 3231, 57102 +/- 2207]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [47360 +/- 0, 47368 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [36024 +/- 3231, 57102 +/- 2207]
+    // gc.allocatedBytes.absoluteDiff: [47360 +/- 0, 47368 +/- 0]
   })
 })

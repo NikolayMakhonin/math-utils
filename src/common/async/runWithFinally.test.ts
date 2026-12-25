@@ -4,7 +4,8 @@ import type { PromiseOrValue } from 'src/common/types/common'
 import { runWithFinally } from './runWithFinally'
 
 describe('runWithFinally', () => {
-  // Typed as unknown, as code without types gives it, because PromiseLike refuses a then that returns nothing
+  // The type is unknown, because PromiseLike refuses a then method that returns nothing. Code without types can give
+  // such an object
   function thenableOf(value: unknown): unknown {
     return {
       then(onFulfilled: (value: unknown) => void) {
@@ -113,7 +114,7 @@ describe('runWithFinally', () => {
     ).rejects.toBe(errorFinally)
   })
 
-  it('an error of init comes out without onFinally', async () => {
+  it('gives an error of init to the caller and does not call onFinally', async () => {
     const error = new Error('error of init')
     let count = 0
     function onFinally() {
@@ -138,7 +139,7 @@ describe('runWithFinally', () => {
     expect(count).toBe(0)
   })
 
-  it('reads a thenable of init, func, or onFinally as await does, also one whose then returns nothing', async () => {
+  it('reads a thenable of init, func, or onFinally as await does, also if its then method returns nothing', async () => {
     const error = new Error('error of func')
     const events: string[] = []
     function onFinally() {

@@ -38,7 +38,7 @@ describe('deepCloneJsonLike', () => {
   it('gives null for an undefined item and for a hole of an array', () => {
     const source: unknown[] = [undefined]
     source[2] = 1
-    // The JSON text that test compares shows null for undefined and for a hole too
+    // The function `test` above could not check this, because a JSON text shows null for undefined and for a hole too
     expect(deepCloneJsonLike(source)).toStrictEqual([null, null, 1])
   })
 
@@ -79,7 +79,7 @@ describe('deepCloneJsonLike', () => {
     )
   })
 
-  it('special keys', () => {
+  it('copies the keys constructor and __proto__ like other keys, and takes an object without a prototype', () => {
     test(JSON.parse('{"constructor": {"a": 1}}'), '{"constructor":{"a":1}}')
 
     const source = JSON.parse('{"__proto__": {"isAdmin": true}}') as Record<

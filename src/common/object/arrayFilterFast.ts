@@ -19,7 +19,7 @@ export function arrayFilterFast<Item>(
       const result = arr.slice(0, i)
       for (let j = i + 1; j < len; j++) {
         const item = arr[j]
-        // eslint-disable-next-line sonarjs/nested-control-flow -- the flat forms, a while loop or a for loop with break before the filtering loop, took 9.5% longer when every item of 8 passes
+        // eslint-disable-next-line sonarjs/nested-control-flow -- In the flat forms, a while loop or a for loop with break finds the first item that does not pass, and the filtering loop follows it. They took 9.5% longer on an array of 8 items that all pass
         if (predicate(item)) {
           result.push(item)
         }

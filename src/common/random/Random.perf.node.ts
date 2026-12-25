@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { getRandomFunc, getRandomSeed, Random } from './Random'
 
 describe('Random perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Seeds from the whole range of getRandomSeed, the same ones in every run
   const rndSeeds = new Random(0)
@@ -80,7 +80,7 @@ describe('Random perf', () => {
           return sum
         },
         () => {
-          // A new parent in every measured call gives the same seeds in each of them
+          // Creates the parent anew, so that every run of this function works with the same seeds
           const parent = new RandomClass(SEEDS[0])
           let sum = 0
           for (let i = 0; i < CALLS_COUNT; i++) {
@@ -101,11 +101,10 @@ describe('Random perf', () => {
       '[test][Random] measured the numbers, the seeds, and the creations' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1486 +/- 1, 1993 +/- 36, 1486 +/- 1, 1512 +/- 0, 1902 +/- 73, 1525 +/- 109, 3199 +/- 168, 1831 +/- 36,
-    // 2384 +/- 52, 1795 +/- 90]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [16 +/- 0, 1616 +/- 0, 16 +/- 0, 0 +/- 0, 1600 +/- 0, 4912 +/- 0, 14512 +/- 0, 1616 +/- 0, 888 +/- 0,
-    // 4016 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1486 +/- 1, 1993 +/- 36, 1486 +/- 1, 1512 +/- 0, 1902 +/- 73, 1525 +/- 109, 3199 +/- 168,
+    // 1831 +/- 36, 2384 +/- 52, 1795 +/- 90]
+    // gc.allocatedBytes.absoluteDiff: [16 +/- 0, 1616 +/- 0, 16 +/- 0, 0 +/- 0, 1600 +/- 0, 4912 +/- 0, 14512 +/- 0,
+    // 1616 +/- 0, 888 +/- 0, 4016 +/- 0]
   })
 })

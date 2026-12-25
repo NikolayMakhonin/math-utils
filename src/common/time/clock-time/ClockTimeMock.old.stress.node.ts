@@ -185,7 +185,7 @@ describe('time > ClockTimeMock', () => {
     },
   )
 
-  it('setTimeout order', async () => {
+  it('the platform runs timers in the order of their timeouts, and equal ones in the order of the calls', async () => {
     const result: number[] = []
     for (let i = 0; i < 100; i++) {
       setTimeout(() => result.push(4), 3)

@@ -2,10 +2,8 @@ let HEX_PAIRS: Uint16Array | null = null
 let DECODER: TextDecoder | null = null
 
 /**
- * Like buffer.toString('hex') of Node.js,
- * but for any ArrayBufferView and in browsers too.
- * Gives two lowercase hex digits per byte,
- * in the order of the bytes in memory.
+ * Like buffer.toString('hex') of Node.js, but for every ArrayBufferView, and in browsers too. Gives two lowercase hex
+ * digits per byte, in the order of the bytes in memory
  */
 export function toHex(data: ArrayBufferView): string {
   // A Uint8Array is read as it is. Creating a view of it made a call on 32 bytes 9 to 18% slower
@@ -19,8 +17,8 @@ export function toHex(data: ArrayBufferView): string {
   if (bytes.toHex != null) {
     return bytes.toHex()
   }
-  // The table and the decoder are created at the first call, not at module level,
-  // because package.json declares "sideEffects": false
+  // The table and the decoder are created at the first call. At module level, an import of the module would create
+  // them, which is a side effect, while package.json promises that no module has one ("sideEffects": false)
   HEX_PAIRS ??= createHexPairs()
   DECODER ??= new TextDecoder()
   const hexPairs = HEX_PAIRS
@@ -28,7 +26,8 @@ export function toHex(data: ArrayBufferView): string {
   const pairs = new Uint16Array(len)
   // One copy moves the codes of both digits of a byte, as one 16-bit value of the table.
   // A copy keeps the bytes of a value in their order in memory, whatever the byte order of the platform.
-  // Copying one value per byte took 4 to 11% less time on 32 bytes, and 12 to 14% less on 1024 bytes, than two codes
+  // Copying the two codes one by one took more time. With one copy for both, a call took 4 to 11% less time on 32 bytes
+  // and 12 to 14% less on 1024 bytes
   for (let i = 0; i < len; i++) {
     pairs[i] = hexPairs[bytes[i]]
   }

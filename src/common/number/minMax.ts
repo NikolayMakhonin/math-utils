@@ -1,4 +1,7 @@
-/** Like Math.min for two numbers, but leaves out a null or undefined one, so the result is the other. Throws for NaN */
+/**
+ * Gives the smaller of two numbers. If one of them is null or undefined, it gives the other one. If both are, it gives
+ * null or undefined. Throws for NaN
+ */
 export function min(a: number, b: number | null | undefined): number
 export function min(a: number | null | undefined, b: number): number
 export function min(
@@ -17,7 +20,10 @@ export function min(
   return result
 }
 
-/** Like Math.max for two numbers, but leaves out a null or undefined one, so the result is the other. Throws for NaN */
+/**
+ * Gives the larger of two numbers. If one of them is null or undefined, it gives the other one. If both are, it gives
+ * null or undefined. Throws for NaN
+ */
 export function max(a: number, b: number | null | undefined): number
 export function max(a: number | null | undefined, b: number): number
 export function max(

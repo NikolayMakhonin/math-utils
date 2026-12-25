@@ -15,9 +15,9 @@ describe('setOwnProperty perf', () => {
     'count',
     'enabled',
   ]
-  // A call lasts a few steps of the counter, so each measured function fills many objects
+  // The time is measured in steps of a counter. Each measured function fills many objects, so that it lasts many steps
   const OBJECTS_COUNT = 100
-  // The callers keep the objects that they fill: the test keeps the last one, so that the engine drops none of them
+  // The test puts each filled object here, so that the engine cannot skip the work of filling it
   let objectLast: Record<string, unknown> = {}
 
   function createRepeatedFill(keys: string[]) {
@@ -49,9 +49,8 @@ describe('setOwnProperty perf', () => {
       '[test][setOwnProperty] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [62957 +/- 26622, 124009 +/- 54547]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [16000 +/- 0, 11200 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [62957 +/- 26622, 124009 +/- 54547]
+    // gc.allocatedBytes.absoluteDiff: [16000 +/- 0, 11200 +/- 0]
   })
 })

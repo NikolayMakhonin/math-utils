@@ -4,13 +4,14 @@ import { calcPerformance } from 'rdtsc/node'
 import { truncateString, type TruncateStringOptions } from './truncateString'
 
 describe('truncateString perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Each call gets another text, as callers cut different texts
   const TEXTS_COUNT = 16
   const MAX_LENGTH = 20
 
-  // The texts come out of JSON.parse, as texts of data do, because V8 interns a literal
+  // The texts come out of JSON.parse, as the texts of data do. Texts written in the code would not do, because V8
+  // stores them in another way (it interns them), which can change the speed
   function createTexts(length: number): string[] {
     return Array.from(
       { length: TEXTS_COUNT },
@@ -60,9 +61,8 @@ describe('truncateString perf', () => {
       '[test][truncateString] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1485 +/- 0, 4686 +/- 55, 11355 +/- 254, 5064 +/- 55, 1107 +/- 0]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 3200 +/- 0, 14400 +/- 0, 3200 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1485 +/- 0, 4686 +/- 55, 11355 +/- 254, 5064 +/- 55, 1107 +/- 0]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 3200 +/- 0, 14400 +/- 0, 3200 +/- 0, 0 +/- 0]
   })
 })

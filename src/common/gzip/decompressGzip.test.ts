@@ -20,12 +20,21 @@ describe('isGzipCompressed', () => {
 })
 
 describe('decompressGzip', () => {
-  it('errors', () => {
-    const file = compressGzip(new Uint8Array([1, 2, 3]), { level: 6 })
-    expect(() => decompressGzip(new Uint8Array([]))).toThrow()
-    expect(() => decompressGzip(new Uint8Array([1, 2, 3]))).toThrow()
-    // A file cut in its compressed data, and one cut in its last 8 bytes, which hold the checksum and the length
-    expect(() => decompressGzip(file.subarray(0, 12))).toThrow()
-    expect(() => decompressGzip(file.subarray(0, -1))).toThrow()
+  it('throws for every cut of a file', () => {
+    // The function gunzipSync of fflate allocates as many bytes as the last 4 bytes of the data tell. In a cut file,
+    // these are other bytes, so for most files they tell a number of up to 4 GB. For the cuts of this file, it is small
+    const file = compressGzip(new Uint8Array([]), { level: 0 })
+    for (let length = 0; length < file.length; length++) {
+      expect(() => decompressGzip(file.subarray(0, length))).toThrow()
+    }
+  })
+
+  it('throws for data that does not begin like a gzip file', () => {
+    expect(() => decompressGzip(new Uint8Array([1, 2, 3]))).toThrow(
+      new Error(
+        '[decompressGzip] data of 3 bytes is too short for a gzip file',
+      ),
+    )
+    expect(() => decompressGzip(new Uint8Array(100))).toThrow()
   })
 })

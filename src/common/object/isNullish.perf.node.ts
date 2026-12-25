@@ -4,11 +4,11 @@ import { calcPerformance } from 'rdtsc/node'
 import { isNotNullish, isNullish } from './isNullish'
 
 describe('isNullish perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
-  // A helper of its own for each function, because the closures of one function literal share their feedback in V8,
-  // so a call site that saw both functions would make real calls, while a caller calls one of them directly
+  // Each function has a helper of its own. In a common helper, V8 would see several functions at the same call, so it
+  // could not inline them. In real code, it can, because a call there calls one function
   function createRepeatedIsNullish(value: unknown) {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = isNullish
@@ -53,9 +53,8 @@ describe('isNullish perf', () => {
       '[test][isNullish] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [189 +/- 0, 216 +/- 0, 162 +/- 0, 162 +/- 0, 189 +/- 0]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [189 +/- 0, 216 +/- 0, 162 +/- 0, 162 +/- 0, 189 +/- 0]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

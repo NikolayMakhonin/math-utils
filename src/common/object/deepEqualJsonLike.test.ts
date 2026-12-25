@@ -44,7 +44,7 @@ describe('deepEqualJsonLike', () => {
     test({ a: { b: [1, { c: 2 }] } }, { a: { b: [1, { c: 3 }] } }, false)
   })
 
-  it('null properties', () => {
+  it('a property with the value null or undefined counts as an absent one', () => {
     test({ a: null }, {}, true)
     test({ a: undefined }, {}, true)
     test({ a: null }, { a: undefined }, true)
@@ -65,7 +65,7 @@ describe('deepEqualJsonLike', () => {
     }
   })
 
-  it('finds a different property also when another one is not enumerable', () => {
+  it('finds a property that only one object has, also if this object has another one that is not enumerable', () => {
     const obj = { name: 'a', title: 'b' }
     Object.defineProperty(obj, 'id', { value: 1, enumerable: false })
     test({ name: 'a', id: 1 }, obj, false)
@@ -114,7 +114,7 @@ describe('deepEqualJsonLike', () => {
     testError(Symbol('s'), 0, 'a symbol')
   })
 
-  it('special keys', () => {
+  it('compares the keys constructor and __proto__ like other keys, and takes objects without a prototype', () => {
     test(
       JSON.parse('{"constructor": 1}'),
       JSON.parse('{"constructor": 1}'),

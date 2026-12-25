@@ -6,7 +6,7 @@ import { deepEqualJsonLikeMap } from './deepEqualJsonLikeMap'
 type Values = Record<string, unknown>
 
 describe('deepEqualJsonLikeMap perf', () => {
-  // One call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Each measured function compares this many different pairs of maps, as the callers pass different maps
   const PAIRS_COUNT = 16
@@ -99,9 +99,9 @@ describe('deepEqualJsonLikeMap perf', () => {
       '[test][deepEqualJsonLikeMap] measured maps of 8 numbers and of 8 settings' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [57981 +/- 3036, 741504 +/- 13196, 67080 +/- 4259, 73686 +/- 10279, 62409 +/- 9033, 83973 +/- 1510]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [51200 +/- 0, 51200 +/- 0, 51200 +/- 0, 57600 +/- 0, 57600 +/- 0, 57600 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [57981 +/- 3036, 741504 +/- 13196, 67080 +/- 4259, 73686 +/- 10279, 62409 +/- 9033,
+    // 83973 +/- 1510]
+    // gc.allocatedBytes.absoluteDiff: [51200 +/- 0, 51200 +/- 0, 51200 +/- 0, 57600 +/- 0, 57600 +/- 0, 57600 +/- 0]
   })
 })

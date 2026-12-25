@@ -85,7 +85,7 @@ describe('exec', () => {
     ).rejects.toThrow('exited with signal SIGTERM')
   })
 
-  it('keeps the output that comes after the end of a child that crashed or ended by itself after the signal', async () => {
+  it('keeps the output that comes after the exit of a child that crashed, or that ended with an exit code of its own although exec killed it', async () => {
     async function test(
       killed: boolean,
       exitCode: number | null,
@@ -116,7 +116,7 @@ describe('exec', () => {
   })
 
   it('rejects with the reason when the system has no free file descriptor for the command', async () => {
-    // Then spawn returns a process without streams, which emits the reason as its error
+    // In this case, spawn returns a process without streams, which emits the reason as its error
     const child = new EventEmitter()
     vi.mocked(spawn).mockReturnValueOnce(child as ChildProcess)
     const promise = exec('node')

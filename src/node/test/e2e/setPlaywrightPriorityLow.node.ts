@@ -27,7 +27,7 @@ describe('setPlaywrightPriorityLow', () => {
         await browser.newPage()
         const session = await browser.newBrowserCDPSession()
         const { processInfo } = await session.send('SystemInfo.getProcessInfo')
-        // The browser inherits the low priority of a test runner that has one itself
+        // If the test runner itself runs with the low priority, the browser has inherited it
         for (const { id } of processInfo) {
           os.setPriority(id, PRIORITY_NORMAL)
         }

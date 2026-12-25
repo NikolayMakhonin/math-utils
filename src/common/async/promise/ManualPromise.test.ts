@@ -44,7 +44,7 @@ describe('ManualPromise', () => {
     await expect(rejectedFirst.promise).rejects.toBe(error)
   })
 
-  it('resolve with a promise takes its result', async () => {
+  it('settles like a promise that was passed to resolve', async () => {
     const fromResolved = new ManualPromise<number>()
     fromResolved.resolve(Promise.resolve(1))
     await expect(fromResolved.promise).resolves.toBe(1)
@@ -55,7 +55,7 @@ describe('ManualPromise', () => {
     await expect(fromRejected.promise).rejects.toBe(error)
   })
 
-  it('resolve and reject work apart from the object', async () => {
+  it('resolve and reject work also when they are called as plain functions, without the object', async () => {
     const resolved = new ManualPromise<number>()
     const { resolve } = resolved
     resolve(1)

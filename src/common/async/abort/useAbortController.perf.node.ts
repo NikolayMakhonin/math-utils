@@ -8,8 +8,8 @@ import {
 import { useAbortController } from './useAbortController'
 
 describe('useAbortController perf', () => {
-  // A call lasts a few steps of the counter, and calcPerformanceAsync awaits each measured function, so each measured
-  // function makes many calls
+  // The time is measured in steps of a counter, and calcPerformanceAsync adds the time of an await to each measured
+  // function. Each measured function makes many calls, beside which a step and an await are short
   const CALLS_COUNT = 100
 
   const error = new Error('reason')
@@ -30,7 +30,7 @@ describe('useAbortController perf', () => {
   it('synchronous calls with a func that returns a value and with one that throws, and the controller with its abort alone', () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = useAbortController
-    // The callers use the value or the error that each call gives
+    // The test puts the value or the error of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
     const result = calcPerformance({
       time: 5000,
@@ -65,16 +65,15 @@ describe('useAbortController perf', () => {
       '[test][useAbortController] measured synchronous calls with a func that returns a value and with one that throws, and the controller with its abort alone' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1530873 +/- 144497, 1924406 +/- 134295, 1196363 +/- 72916]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [104800 +/- 0, 108800 +/- 0, 80000 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1530873 +/- 144497, 1924406 +/- 134295, 1196363 +/- 72916]
+    // gc.allocatedBytes.absoluteDiff: [104800 +/- 0, 108800 +/- 0, 80000 +/- 0]
   })
 
   it('awaited calls with a func that returns a promise that resolves and one that rejects', async () => {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = useAbortController
-    // The callers use the value or the error that each call gives
+    // The test puts the value or the error of each call here, so that the engine cannot skip the work of a call
     let output: unknown = null
     const result = await calcPerformanceAsync({
       time: 5000,
@@ -101,9 +100,8 @@ describe('useAbortController perf', () => {
       '[test][useAbortController] measured awaited calls with a func that returns a promise that resolves and one that rejects' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [2614843 +/- 305608, 3060192 +/- 378481]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [143352 +/- 0, 149752 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [2614843 +/- 305608, 3060192 +/- 378481]
+    // gc.allocatedBytes.absoluteDiff: [143352 +/- 0, 149752 +/- 0]
   })
 })

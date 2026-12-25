@@ -19,7 +19,7 @@ describe('setOwnProperty', () => {
     expect(Object.keys(item)).toEqual(['valuesSet'])
   })
 
-  it('attacks', () => {
+  it('changes no prototype, also with the keys __proto__, constructor, and prototype', () => {
     const obj: Record<string, unknown> = {}
 
     setOwnProperty(obj, '__proto__', { isAdmin: true })

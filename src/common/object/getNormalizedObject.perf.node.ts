@@ -7,13 +7,13 @@ import {
 } from './getNormalizedObject'
 
 describe('getNormalizedObject perf', () => {
-  // A call on a text lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   // Each measured function copies this many different values, as the callers pass different values
   const VALUES_COUNT = 16
   // One object for all calls, because the callers create their options once
   const SORT_KEYS: GetNormalizedObjectOptions = { sortKeys: true }
-  // The callers keep each copy, to write it into a JSON text
+  // The test keeps each copy, as the callers do, which write it into a JSON text
   let output: unknown = null
 
   function createRepeatedCall(
@@ -104,11 +104,10 @@ describe('getNormalizedObject perf', () => {
         ', an array of numbers, and a text' +
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [124383 +/- 2543, 72007 +/- 2254, 47284 +/- 2021, 198007 +/- 8916, 135831 +/- 5172, 83604 +/- 3913,
-    // 58327 +/- 2890, 267814 +/- 11062, 55269 +/- 2017, 6417 +/- 331]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [32000 +/- 0, 13600 +/- 0, 13600 +/- 0, 39200 +/- 0, 32000 +/- 0, 15200 +/- 0, 13600 +/- 0, 133600 +/- 0,
-    // 11200 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [124383 +/- 2543, 72007 +/- 2254, 47284 +/- 2021, 198007 +/- 8916, 135831 +/- 5172,
+    // 83604 +/- 3913, 58327 +/- 2890, 267814 +/- 11062, 55269 +/- 2017, 6417 +/- 331]
+    // gc.allocatedBytes.absoluteDiff: [32000 +/- 0, 13600 +/- 0, 13600 +/- 0, 39200 +/- 0, 32000 +/- 0, 15200 +/- 0,
+    // 13600 +/- 0, 133600 +/- 0, 11200 +/- 0, 0 +/- 0]
   })
 })

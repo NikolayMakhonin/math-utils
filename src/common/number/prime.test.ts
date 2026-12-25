@@ -28,7 +28,7 @@ describe('prime', () => {
     expect(prevPrime(30)).toBe(29)
   })
 
-  it('non-integers and large negatives', () => {
+  it('is right for fractions, NaN, and large negative numbers', () => {
     expect(isPrime(2.5)).toBe(false)
     expect(isPrime(NaN)).toBe(false)
     expect(isPrime(-Infinity)).toBe(false)
@@ -69,7 +69,7 @@ describe('prime', () => {
     )
   })
 
-  it('the ten largest primes below 2^31', () => {
+  it('nextPrime and prevPrime find the ten largest primes below 2^31', () => {
     // from: https://t5k.org/lists/2small/0bit.html
     const primes = [171, 159, 151, 105, 99, 85, 69, 61, 19, 1].map(
       o => 2 ** 31 - o,
@@ -80,7 +80,7 @@ describe('prime', () => {
     }
   })
 
-  it('squares of the largest primes whose squares lie below 2^31', () => {
+  it('isPrime gives false for the squares of the largest primes whose squares lie below 2^31', () => {
     // 46337 is one less than a multiple of 6, and 46327 is one more
     expect(isPrime(46337 ** 2)).toBe(false)
     expect(isPrime(46327 ** 2)).toBe(false)

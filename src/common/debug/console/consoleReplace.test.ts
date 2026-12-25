@@ -68,7 +68,7 @@ describe('consoleReplace', () => {
       const restoreThird = replace('third')
       console.log('a')
       restoreSecond()
-      // An end that is called again changes nothing
+      // A second call of the same function changes nothing
       restoreSecond()
       console.log('b')
       restoreFirst()
@@ -147,7 +147,7 @@ describe('withConsoleReplace', () => {
     expect(calls).toEqual([['log', 'a']])
   })
 
-  it('aborts the signal by the first error of handler, and throws it once callback ends', async () => {
+  it('aborts the signal at the first error of handler, and throws this error once callback ends', async () => {
     const { log } = console
     let errorsCount = 0
     const withErrors = withConsoleReplace(() => {
@@ -176,7 +176,7 @@ describe('withConsoleReplace', () => {
     expect(console.log).toBe(log)
   })
 
-  it('reads a thenable as await does, also one whose then returns nothing', async () => {
+  it('reads a thenable as await does, also if its then method returns nothing', async () => {
     const { log } = console
     const result: unknown = withConsoleReplace(() => {})(() => ({
       then(resolve: (value: number) => void) {

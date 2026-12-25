@@ -56,11 +56,11 @@ describe('floatAsInt', () => {
     expect(floatAsInt(-0.4, 0)).toBe(0)
   })
 
-  it('the largest integers', () => {
+  it('is exact up to the largest integers that it allows', () => {
     test(MAX_EXACT_INTEGER, 0, MAX_EXACT_INTEGER)
     test(22517998136852.47, 2, MAX_EXACT_INTEGER)
     test(-22517998136852.47, 2, -MAX_EXACT_INTEGER)
-    // A date in milliseconds with microseconds
+    // A date in milliseconds whose three decimals are microseconds
     test(1766630000123.456, 3, 1766630000123456)
   })
 
@@ -91,7 +91,7 @@ describe('floatAsInt', () => {
     }
   })
 
-  it('missing values', () => {
+  it('gives null for null and undefined, and its type allows null only then', () => {
     expect(floatAsInt(null, 2)).toBeNull()
     expect(floatAsInt(undefined, 2)).toBeNull()
     expectTypeOf(floatAsInt(1.23, 2)).toEqualTypeOf<number>()
@@ -156,7 +156,7 @@ describe('intAsFloat', () => {
     test(-MAX_EXACT_INTEGER, 2, -22517998136852.47)
   })
 
-  it('every count of decimals', () => {
+  it('is exact with every allowed count of decimals', () => {
     for (let decimals = 0; decimals <= 22; decimals++) {
       test(1, decimals, Number(`1e-${decimals}`))
       for (let i = 0; i < 20; i++) {
@@ -166,7 +166,7 @@ describe('intAsFloat', () => {
     }
   })
 
-  it('gives the float that the decimal number reads as', () => {
+  it('gives the same float as the text of the decimal number, such as 1.23 for 123 with 2 decimals', () => {
     const rnd = new Random(2)
     for (let i = 0; i < 5000; i++) {
       const value =
@@ -177,7 +177,7 @@ describe('intAsFloat', () => {
     }
   })
 
-  it('missing values', () => {
+  it('gives null for null and undefined, and its type allows null only then', () => {
     expect(intAsFloat(null, 2)).toBeNull()
     expect(intAsFloat(undefined, 2)).toBeNull()
     expectTypeOf(intAsFloat(123, 2)).toEqualTypeOf<number>()
@@ -220,8 +220,8 @@ function randomIntegerOfDigits(rnd: Random, count: number): number {
 }
 
 /**
- * Rounds value * 10 ** decimals, a half away from zero, by integers of any size, with value taken as its decimal text
- * reads
+ * Does what floatAsInt has to do, but in a slow and exact way. It takes the digits of `value` from its text and
+ * calculates with them by BigInt
  */
 function floatAsIntExactly(value: number, decimals: number): number {
   const [text, exponent = '0'] = String(Math.abs(value)).split('e')

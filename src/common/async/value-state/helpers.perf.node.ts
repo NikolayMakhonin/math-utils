@@ -10,8 +10,8 @@ import {
 } from './helpers'
 
 describe('value-state perf', () => {
-  // A call lasts a few steps of the counter, and calcPerformanceAsync awaits each measured function, so each measured
-  // function makes many calls
+  // The time is measured in steps of a counter, and calcPerformanceAsync adds the time of an await to each measured
+  // function. Each measured function makes many calls, beside which a step and an await are short
   const CALLS_COUNT = 100
   const STATES_COUNT = 16
 
@@ -63,10 +63,9 @@ describe('value-state perf', () => {
       '[test][value-state] measured a new state, two states with values, and a state without a value' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [3412 +/- 318, 15588 +/- 1074, 13095 +/- 1129]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [4000 +/- 0, 18400 +/- 0, 18400 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [3412 +/- 318, 15588 +/- 1074, 13095 +/- 1129]
+    // gc.allocatedBytes.absoluteDiff: [4000 +/- 0, 18400 +/- 0, 18400 +/- 0]
   })
 
   it('loads of a value, of a promise, of a rejected promise, and through an updater', async () => {
@@ -74,7 +73,7 @@ describe('value-state perf', () => {
     const states = createStates()
     const resolved = Promise.resolve(1)
     const rejected = Promise.reject<number>(new Error('error'))
-    // The first load of it comes too late for Node.js, which would report an unhandled rejection
+    // Without this handler, Node.js would report an unhandled rejection before the first load can handle it
     rejected.catch(() => {})
     let stored: ValueState<number> | null | undefined
     function updater(
@@ -125,9 +124,8 @@ describe('value-state perf', () => {
       '[test][value-state] measured loads of a value, of a promise, of a rejected promise, and through an updater' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [26085 +/- 2936, 38843 +/- 798, 92311 +/- 2598, 42343 +/- 1280]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [36168 +/- 0, 76968 +/- 0, 76960 +/- 0, 88168 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [26085 +/- 2936, 38843 +/- 798, 92311 +/- 2598, 42343 +/- 1280]
+    // gc.allocatedBytes.absoluteDiff: [36168 +/- 0, 76968 +/- 0, 76960 +/- 0, 88168 +/- 0]
   })
 })

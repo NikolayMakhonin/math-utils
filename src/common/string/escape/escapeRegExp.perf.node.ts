@@ -14,11 +14,11 @@ describe('escapeRegExp perf', () => {
     TEXTS_SPECIAL.push(`report (${i}).final.txt`)
     TEXTS_NULL.push(null)
   }
-  // The test looks a result up as a use of the string
+  // The test looks up every result in this set, so that the engine cannot skip the work of making the result
   const RESULTS = new Set(
     [...TEXTS_PLAIN, ...TEXTS_SPECIAL].map(o => escapeRegExp(o)),
   )
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(texts: (string | null)[]) {
@@ -51,9 +51,8 @@ describe('escapeRegExp perf', () => {
       '[test][escapeRegExp] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [52119 +/- 410, 144471 +/- 3745, 1026 +/- 0]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 16288 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [52119 +/- 410, 144471 +/- 3745, 1026 +/- 0]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 16288 +/- 0, 0 +/- 0]
   })
 })

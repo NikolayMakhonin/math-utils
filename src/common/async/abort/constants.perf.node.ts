@@ -5,7 +5,7 @@ import { AbortError } from '@flemist/abort-controller-fast'
 import { SUPPRESS_ABORT_ERROR } from './constants'
 
 describe('SUPPRESS_ABORT_ERROR perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(error: unknown) {
@@ -38,9 +38,8 @@ describe('SUPPRESS_ABORT_ERROR perf', () => {
       '[test][SUPPRESS_ABORT_ERROR] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [2565 +/- 1576, 167076 +/- 109068]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [2565 +/- 1576, 167076 +/- 109068]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0]
   })
 })

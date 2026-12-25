@@ -10,7 +10,7 @@ import {
 } from './urlGet'
 
 describe('urlGet perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   const URL_TEXT =
     'https://example.test/path/?some-name=x&flag=yes&count=12&rate=0.5&lang=en&theme=dark'
@@ -76,9 +76,8 @@ describe('urlGet perf', () => {
       '[test][urlGet] measured every case' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [284384 +/- 2416, 12450 +/- 410, 141694 +/- 5355, 13440 +/- 431, 15894 +/- 507]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [107200 +/- 0, 18400 +/- 0, 92000 +/- 0, 18400 +/- 0, 20800 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [284384 +/- 2416, 12450 +/- 410, 141694 +/- 5355, 13440 +/- 431, 15894 +/- 507]
+    // gc.allocatedBytes.absoluteDiff: [107200 +/- 0, 18400 +/- 0, 92000 +/- 0, 18400 +/- 0, 20800 +/- 0]
   })
 })

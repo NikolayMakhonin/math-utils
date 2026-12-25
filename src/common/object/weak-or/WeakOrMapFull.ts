@@ -4,8 +4,8 @@ import { type IWeakOrMap, WeakOrMap } from './WeakOrMap'
 type HeldKey<Key> = Key | WeakRef<Key & object>
 
 /**
- * An IWeakOrMap that also holds an object or a function value weakly: once the garbage collector collects such a
- * value, get returns undefined and has false for its key, and the map deletes the entry
+ * Like WeakOrMap, but holds a value weakly too if it is an object or a function. When the garbage collector has
+ * collected such a value, `get` returns undefined for its key, `has` returns false, and the map deletes the entry
  */
 export class WeakOrMapFull<Key, Value> implements IWeakOrMap<Key, Value> {
   private readonly _entries = new WeakOrMap<
@@ -42,8 +42,8 @@ export class WeakOrMapFull<Key, Value> implements IWeakOrMap<Key, Value> {
   has(key: Key): boolean {
     const entry = this._entries.get(key)
     if (entry instanceof WeakRef) {
-      // FinalizationRegistry callback is called asynchronously,
-      // so entry can be already collected, but not yet removed from the map
+      // The value can be collected already while its entry is still here, because the registry calls back some time
+      // later
       return entry.deref() != null
     }
     return this._entries.has(key)

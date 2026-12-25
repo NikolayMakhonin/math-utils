@@ -8,8 +8,8 @@ import {
 } from './waitClockTimeMock'
 
 describe('waitClockTimeMock perf', () => {
-  // The function calcPerformanceAsync awaits each measured function, so each measured function makes several waits,
-  // against which that await is small
+  // The function calcPerformanceAsync adds the time of an await to each measured function. So each measured function
+  // makes several waits, beside which this time is small
   const CALLS_COUNT = 10
   const TIMERS_COUNT = 8
   const MACROTASKS = { awaitsPerIteration: null }
@@ -72,9 +72,9 @@ describe('waitClockTimeMock perf', () => {
         ', each through macrotasks and with 1 await per step' +
         `\nresult:\n${inspect(result, { depth: null })}\nrunsCount: ${runsCount}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [491261 +/- 5219, 42953 +/- 1039, 695716 +/- 77428, 122083 +/- 18293, 60277 +/- 874, 4991 +/- 118]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [95360 +/- 0, 44240 +/- 0, 177640 +/- 0, 54360 +/- 0, 14080 +/- 0, 8400 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [491261 +/- 5219, 42953 +/- 1039, 695716 +/- 77428, 122083 +/- 18293, 60277 +/- 874,
+    // 4991 +/- 118]
+    // gc.allocatedBytes.absoluteDiff: [95360 +/- 0, 44240 +/- 0, 177640 +/- 0, 54360 +/- 0, 14080 +/- 0, 8400 +/- 0]
   })
 })

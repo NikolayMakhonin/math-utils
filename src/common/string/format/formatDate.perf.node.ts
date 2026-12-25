@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { formatDate } from './formatDate'
 
 describe('formatDate perf', () => {
-  // A call lasts some steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   const DATES_COUNT = 16
 
@@ -25,7 +25,8 @@ describe('formatDate perf', () => {
       for (let i = 0; i < CALLS_COUNT; i++) {
         const date = dates[i % DATES_COUNT]
         const text = target(date, timeZone, dateTimeSeparator, timeSeparator)
-        // The read of a character joins the parts of the text, as every use of it does
+        // V8 keeps the text as separate parts until code needs its characters. Reading one makes V8 join them, as every
+        // use of the text does
         sum += text.charCodeAt(text.length - 1)
       }
       return sum
@@ -48,9 +49,8 @@ describe('formatDate perf', () => {
       '[test][formatDate] measured every kind of time zone' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [148134 +/- 9279, 121821 +/- 7374, 1431826 +/- 5810, 148908 +/- 7098]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [50936 +/- 0, 51968 +/- 0, 118952 +/- 0, 50936 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [148134 +/- 9279, 121821 +/- 7374, 1431826 +/- 5810, 148908 +/- 7098]
+    // gc.allocatedBytes.absoluteDiff: [50936 +/- 0, 51968 +/- 0, 118952 +/- 0, 50936 +/- 0]
   })
 })

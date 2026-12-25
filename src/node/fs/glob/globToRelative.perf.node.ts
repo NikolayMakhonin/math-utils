@@ -27,7 +27,7 @@ describe('globToRelative perf', () => {
     '*.log',
     `app/(group${index})`,
   ])
-  // The test looks a result up as a use of the string
+  // The test looks up every result in this set, so that the engine cannot skip the work of making the result
   const RESULTS = new Set(
     [
       ...LINES_ROOT,
@@ -39,7 +39,7 @@ describe('globToRelative perf', () => {
       ...LINES_FOLDER_GLOB_SYNTAX,
     ].map(o => globToRelative(o[0], o[1])),
   )
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(lines: Line[]) {
@@ -76,9 +76,10 @@ describe('globToRelative perf', () => {
       '[test][globToRelative] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [339719 +/- 50996, 658363 +/- 108444, 474820 +/- 72956, 756678 +/- 111907, 693490 +/- 101008, 1236301 +/- 167950, 790669 +/- 110397]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [40576 +/- 0, 93376 +/- 0, 46400 +/- 0, 95616 +/- 0, 80000 +/- 0, 124800 +/- 0, 117376 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [339719 +/- 50996, 658363 +/- 108444, 474820 +/- 72956, 756678 +/- 111907,
+    // 693490 +/- 101008, 1236301 +/- 167950, 790669 +/- 110397]
+    // gc.allocatedBytes.absoluteDiff: [40576 +/- 0, 93376 +/- 0, 46400 +/- 0, 95616 +/- 0, 80000 +/- 0, 124800 +/- 0,
+    // 117376 +/- 0]
   })
 })

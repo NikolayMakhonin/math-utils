@@ -4,7 +4,7 @@ import { isPrime, nextPrime, prevPrime } from './prime'
 describe('prime', () => {
   // The file is a slow one to keep this test out of mutation testing, where it takes longer than the 10 s that a test
   // gets
-  it('every number below 1000000 against the sieve of Eratosthenes', () => {
+  it('all functions agree with the sieve of Eratosthenes for every number below 1000000', () => {
     // The last of these primes is 1000003, so the loop below reaches every number below 1000000
     const primes = getPrimes(1000004)
     expect(primes).toHaveLength(78499)

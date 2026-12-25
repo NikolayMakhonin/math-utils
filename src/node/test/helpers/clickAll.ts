@@ -4,7 +4,7 @@ import { type ElementHandle } from 'playwright'
 export async function clickAll(parent: ElementHandle, selector: string) {
   const elements = await parent.$$(selector)
   for (const element of elements) {
-    // eslint-disable-next-line no-await-in-loop -- clicks started together clicked the last element alone
+    // eslint-disable-next-line no-await-in-loop -- If all clicks start at the same time, only the last element gets a click
     await element.click()
   }
 }

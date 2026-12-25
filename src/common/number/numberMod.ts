@@ -1,6 +1,6 @@
 /**
- * Like `value % mod`, but the result is always in [0, mod), also for a negative value.
- * Throws for a value that is not finite and for a mod that is not a finite number > 0.
+ * Like `value % mod`, but the result is never negative: it is at least 0 and below mod, also for a negative value.
+ * Throws for a value that is not finite and for a mod that is not a finite number > 0
  */
 export function numberMod(value: number, mod: number) {
   if (!Number.isFinite(value) || !Number.isFinite(mod) || mod <= 0) {
@@ -10,7 +10,7 @@ export function numberMod(value: number, mod: number) {
   }
   const remainder = value % mod
   if (remainder < 0) {
-    // The sum rounds up to mod for a remainder close to 0, while a result stays below mod
+    // If the remainder is very close to 0, the sum gets rounded to mod itself, but the result has to be below mod
     const sum = remainder + mod
     return sum < mod ? sum : 0
   }

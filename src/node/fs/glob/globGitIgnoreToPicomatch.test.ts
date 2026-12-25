@@ -14,15 +14,15 @@ describe('globGitIgnoreToPicomatch', () => {
     test('!doc/frotz', '!doc/frotz')
   })
 
-  it('lets a pattern without such a slash match at any level', () => {
+  it('lets a pattern without a slash, or with one only at its end, match at any level', () => {
     test('frotz', '**/frotz')
     test('frotz/', '**/frotz/')
     test('*.log', '**/*.log')
     test('!*.log', '!**/*.log')
     test('**/foo', '**/foo')
-    // Picomatch matches **.log at any level, but sub/**.log only directly in sub.
-    // The path of the folder of the .gitignore file goes in front of the glob, which is relative to that folder.
-    // Only the prefix lets **.log match at any level below that folder, as in git
+    // The prefix **/ looks superfluous here, because picomatch matches **.log at any level. But a caller can put the
+    // path of the folder of the .gitignore file in front of the glob. Then sub/**.log would match only directly in sub,
+    // while sub/**/**.log matches at any level below sub, as git does
     test('**.log', '**/**.log')
   })
 
@@ -34,7 +34,7 @@ describe('globGitIgnoreToPicomatch', () => {
     test('a\\\\(b', '**/a\\\\[(]b')
   })
 
-  it('escapes the ! that starts the name of an anchored pattern, which picomatch reads as a negation', () => {
+  it('escapes a ! that belongs to the name of a file, because picomatch would read it as a negation', () => {
     test('/!foo', '\\!foo')
     test('!/!foo', '!\\!foo')
     test('!!foo/bar', '!\\!foo/bar')

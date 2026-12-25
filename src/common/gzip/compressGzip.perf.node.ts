@@ -42,9 +42,9 @@ describe('compressGzip perf', () => {
       '[test][compressGzip] measured every level of the comment and a small value' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1608213 +/- 88073, 1938101 +/- 61521, 10061400 +/- 276543, 12988836 +/- 789271, 12943809 +/- 566674]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [218224 +/- 0, 14976 +/- 0, 335472 +/- 0, 332936 +/- 0, 332936 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1608213 +/- 88073, 1938101 +/- 61521, 10061400 +/- 276543, 12988836 +/- 789271,
+    // 12943809 +/- 566674]
+    // gc.allocatedBytes.absoluteDiff: [218224 +/- 0, 14976 +/- 0, 335472 +/- 0, 332936 +/- 0, 332936 +/- 0]
   })
 })

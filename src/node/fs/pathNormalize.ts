@@ -1,11 +1,11 @@
 /**
- * Like path.normalize, but it only replaces each run of slashes and backslashes with one forward slash. It gives
- * forward slashes on every platform and leaves the segments . and .. as they are. A UNC path `\\server\share`
- * becomes `/server/share`, another path for the file system
+ * Replaces each run of slashes and backslashes in a path with one forward slash, on every platform. Unlike
+ * path.normalize, it leaves the segments . and .. as they are.
+ * Do not use it on a UNC path. It turns `\\server\share` into `/server/share`, which does not lead to the server
  */
 export function pathNormalize(filePath: string): string {
-  // Each check skips a call that would change nothing: without them, a call took 2.1 to 2.3 times as long on a path
-  // of POSIX and 36% longer on a path of Windows in Node
+  // The two checks by includes skip replacements that would change nothing. Without them, this function took 2.1 to 2.3
+  // times as long on a path of POSIX, and 36% longer on a path of Windows, in Node.js
   const pathSlashes = filePath.includes('\\')
     ? filePath.replaceAll('\\', '/')
     : filePath

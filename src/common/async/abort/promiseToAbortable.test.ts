@@ -18,7 +18,7 @@ describe('promiseToAbortable', () => {
     ).rejects.toBe('reason')
   })
 
-  it('the first of an abort and a rejection decides the result', async () => {
+  it('rejects with the reason of the abort or with the error of the promise, whichever comes first', async () => {
     const abortController1 = new AbortControllerFast()
     const promise1 = new ManualPromise()
     const result1 = promiseToAbortable(
@@ -40,7 +40,7 @@ describe('promiseToAbortable', () => {
     abortController2.abort('reason')
   })
 
-  it('handles a rejection of the promise after an abort before the call, as after an abort during the call', async () => {
+  it('if the signal is aborted before the call, a later rejection of the promise is no unhandled rejection', async () => {
     const abortController = new AbortControllerFast()
     abortController.abort('reason')
     const promise = new ManualPromise()
@@ -63,7 +63,7 @@ describe('promiseToAbortable', () => {
       promiseToAbortable(signal, Promise.reject(error)),
     ).rejects.toBe(error)
     expect(signal.subscriptionCount).toBe(0)
-    // A then that calls back before it returns, as the then of a subclass of Promise can
+    // The then method of this promise calls back before it returns, as the one of a subclass of Promise can
     const promiseCallingBack = Object.defineProperty(
       Promise.resolve(2),
       'then',

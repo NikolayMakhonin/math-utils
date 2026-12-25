@@ -5,7 +5,7 @@ describe('toHex', () => {
   function test(bytes: number[], expected: string) {
     const array = new Uint8Array(bytes)
     expect(toHex(array)).toBe(expected)
-    // The same array as a platform without Uint8Array.toHex gives it
+    // Hides the method toHex of the array, because some platforms do not have it
     Object.defineProperty(array, 'toHex', { value: undefined })
     expect(toHex(array)).toBe(expected)
   }
@@ -20,18 +20,19 @@ describe('toHex', () => {
       const hex = toHex(new Uint8Array([byte]))
       expect(hex).toMatch(/^[\da-f]{2}$/u)
       expect(Number.parseInt(hex, 16)).toBe(byte)
-      // Where the platform has Uint8Array.toHex, hex comes from it, so this checks that toHex gives the same without it
+      // On a platform with the method toHex, hex comes from that method. This line checks that the function gives the
+      // same text without the method
       test([byte], hex)
     }
   })
 
-  it('gives the text of the toHex that the platform gives a Uint8Array', () => {
+  it('uses the method toHex of the Uint8Array if it has one', () => {
     const bytes = new Uint8Array([1])
     bytes.toHex = () => 'platform'
     expect(toHex(bytes)).toBe('platform')
   })
 
-  it('reads the bytes of a view of any type from its byteOffset to its byteLength', () => {
+  it('reads exactly the bytes of a view of any type: byteLength bytes from byteOffset on', () => {
     const { buffer } = new Uint8Array([0xde, 0xad, 0xbe, 0xef])
     expect(toHex(new Uint8Array(buffer, 1, 2))).toBe('adbe')
     expect(toHex(new Uint16Array(buffer, 2, 1))).toBe('beef')

@@ -52,7 +52,7 @@ describe('useAbortController', () => {
     expect(signals[0].aborted).toBe(true)
   })
 
-  it('reads a thenable as await does, also one whose then returns nothing', async () => {
+  it('reads a thenable as await does, also if its then method returns nothing', async () => {
     const result = useAbortController<unknown>(() => ({
       then(onFulfilled: (value: number) => void) {
         onFulfilled(3)

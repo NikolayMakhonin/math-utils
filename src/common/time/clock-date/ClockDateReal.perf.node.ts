@@ -4,7 +4,7 @@ import { calcPerformance } from 'rdtsc/node'
 import { ClockDateReal } from './ClockDateReal'
 
 describe('ClockDateReal perf', () => {
-  // One call lasts only a few steps of the counter that measures the time, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   it('the dates before and after an update, and an update', () => {

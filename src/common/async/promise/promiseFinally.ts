@@ -1,10 +1,10 @@
 import { isPromiseLike } from './isPromiseLike'
 
 /**
- * Like promise.finally(onFinally), but for any object or function with a then method, which need not have finally,
- * and returns the promise as it is for a null or undefined onFinally. For a function onFinally, it returns what the
- * then method of the promise returns, typed as the promise. A member that the promise object alone has, such as one
- * assigned to it, is missing from that result despite its type
+ * Like promise.finally(onFinally), but works for every object or function with a then method, also for one without a
+ * finally method. If onFinally is null or undefined, it returns the given promise itself.
+ * Otherwise it returns the new promise that the then method gives. The type of the result is that of the given promise,
+ * but a member that code has added to the given promise object is missing in the new one
  */
 export function promiseFinally<TPromise extends PromiseLike<unknown>>(
   promise: TPromise,
@@ -14,8 +14,8 @@ export function promiseFinally<TPromise extends PromiseLike<unknown>>(
     return promise
   }
 
-  // For a result of onFinally that is no thenable, the checks of isPromiseLike skip the Promise.resolve of the helpers:
-  // without them a call took 2.0 to 2.8 times as long and allocated 336 to 400 bytes more
+  // The two checks of isPromiseLike look superfluous, because the functions below take every value of onFinally. But
+  // without the checks, a call whose onFinally returns no promise took 2.0 to 2.8 times as long
   return promise.then(
     result => {
       const voidOrPromise = onFinally()
@@ -34,10 +34,12 @@ export function promiseFinally<TPromise extends PromiseLike<unknown>>(
   ) as TPromise
 }
 
-// The arrows that settle after the promise of onFinally live in these functions. In the callbacks, an arrow that
-// captured the value or the reason made each call of a callback create a context of 40 bytes for it, also when
-// onFinally returned no promise and the arrow was never created. Each of them reads the thenable of onFinally as await
-// does, through Promise.resolve, because a thenable whose then returns nothing gives nothing to chain on
+// These two functions wait for the promise that onFinally has returned. After it, resolveAfter gives the value of the
+// promise that promiseFinally got, and rejectAfter throws its error.
+// They stand outside of the callbacks above, because an arrow function inside a callback cost 40 bytes at every call,
+// also when onFinally returned no promise.
+// Promise.resolve reads the promise of onFinally as await does. Without it, the value would be lost if the then method
+// of that promise returns nothing
 function resolveAfter<T>(
   promise: PromiseLike<unknown>,
   result: T,

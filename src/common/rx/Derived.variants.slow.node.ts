@@ -665,7 +665,7 @@ function test(options: TestOptions): void {
   }
 }
 
-describe('Derived', { timeout: 7 * 60 * 60 * 1000 }, () => {
+describe('Derived', () => {
   it('variants', async () => {
     await testVariants({
       actionsCount: Array.from({ length: 50 }, (_, i) => i),

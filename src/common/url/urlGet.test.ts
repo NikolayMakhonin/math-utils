@@ -125,7 +125,7 @@ describe('urlGet', () => {
     }
   })
 
-  it('repeated names', () => {
+  it('for a name that the URL sets several times, urlGetStrings gives all values, and urlGetString the last one', () => {
     const url = 'https://example.test/?a=1&b=2&a=3&A=4'
     expect(urlGetStrings('absent', url)).toBeNull()
     expect(urlGetStrings('b', url)).toEqual(['2'])

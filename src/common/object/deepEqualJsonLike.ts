@@ -32,8 +32,8 @@ function deepEqualArrays(a: unknown[], b: unknown[]): boolean {
   for (let i = 0; i < length; i++) {
     const itemA = a[i]
     const itemB = b[i]
-    // The check of identity repeats the first one of deepEqualJsonLike, because without it here equal arrays of
-    // 8 numbers took 21 to 70% longer
+    // The function deepEqualJsonLike begins with the same check of itemA === itemB. But without the check here, equal
+    // arrays of 8 numbers took 21 to 70% longer
     if (itemA !== itemB && !deepEqualJsonLike(itemA, itemB)) {
       return false
     }

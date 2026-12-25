@@ -74,7 +74,7 @@ describe('truncateString', () => {
     )
   })
 
-  it('surrogate pairs', () => {
+  it('never cuts a surrogate pair in half', () => {
     const str = `a${EMOJI}b`
     test(str, 3, null, `a${EMOJI}`)
     test(str, 2, null, 'a')
@@ -95,7 +95,7 @@ describe('truncateString', () => {
     )
   })
 
-  it('lone surrogates', () => {
+  it('drops the half of a surrogate pair that the text itself has at the place of the cut', () => {
     test('a\ud83d', 1, null, 'a')
     test('a\ud83db', 2, null, 'a')
     test('a\udc00b', 2, { fromStart: true }, 'b')

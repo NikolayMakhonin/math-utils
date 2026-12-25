@@ -4,10 +4,10 @@ import { calcPerformance } from 'rdtsc/node'
 import { WeakOrMapFull } from './WeakOrMapFull'
 
 describe('WeakOrMapFull perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
-  // The map holds an object weakly, so the test holds its objects for the whole measurement, during which the forced
-  // garbage collections of calcPerformance would otherwise collect them
+  // The map holds these objects only weakly, and calcPerformance runs the garbage collector during the measurement.
+  // Without the constants, it would collect the objects
   const KEY_OBJECT = {}
   const VALUE_OBJECT = {}
 
@@ -48,7 +48,7 @@ describe('WeakOrMapFull perf', () => {
     }
   }
 
-  // A delete repeated alone would find nothing to delete after its first call, so each delete follows a set
+  // Each call of delete follows a call of set, because without it, only the first one would find something to delete
   function createRepeatedSetDelete(value: unknown) {
     const map = new WeakOrMapFull<string, unknown>()
     return () => {
@@ -84,12 +84,12 @@ describe('WeakOrMapFull perf', () => {
       '[test][WeakOrMapFull] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [9954 +/- 838, 4284 +/- 471, 10125 +/- 1252, 7632 +/- 777, 83705 +/- 5345, 91955 +/- 5794, 12231 +/- 1341,
-    //  116951 +/- 5226, 33174 +/- 2662]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 8400 +/- 0, 11600 +/- 0, 0 +/- 0, 8400 +/- 0, 0 +/- 0]
-    // Best gc.allocatedInOldGenerationBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 7200 +/- 0, 7200 +/- 0, 0 +/- 0, 22400 +/- 0, 15200 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [9954 +/- 838, 4284 +/- 471, 10125 +/- 1252, 7632 +/- 777, 83705 +/- 5345, 91955 +/- 5794,
+    // 12231 +/- 1341, 116951 +/- 5226, 33174 +/- 2662]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 8400 +/- 0, 11600 +/- 0, 0 +/- 0,
+    // 8400 +/- 0, 0 +/- 0]
+    // gc.allocatedInOldGenerationBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0, 0 +/- 0, 7200 +/- 0, 7200 +/- 0,
+    // 0 +/- 0, 22400 +/- 0, 15200 +/- 0]
   })
 })

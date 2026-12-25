@@ -21,7 +21,7 @@ describe('equalArray perf', () => {
     PAIRS_DIFFERENT_LAST.push([items, [...items.slice(0, -1), -1]])
     PAIRS_DIFFERENT_LENGTH.push([items, items.slice(0, -1)])
   }
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
 
   function createRepeatedCall(pairs: Pair[]) {
@@ -54,9 +54,8 @@ describe('equalArray perf', () => {
       '[test][equalArray] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [3366 +/- 155, 3402 +/- 177, 1359 +/- 77]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 0 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [3366 +/- 155, 3402 +/- 177, 1359 +/- 77]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 0 +/- 0]
   })
 })

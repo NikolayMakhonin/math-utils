@@ -14,8 +14,8 @@ describe('floatAsInt perf', () => {
     QUOTIENTS.push(i / 7)
   }
 
-  // A helper of its own for each function, because the closures of one function literal share their feedback in V8,
-  // so a call site that saw both functions would make real calls, while a caller calls one of them directly
+  // Each function has a helper of its own. In a common helper, V8 would see several functions at the same call, so it
+  // could not inline them. In real code, it can, because a call there calls one function
   function createRepeatedFloatAsInt(values: number[]) {
     // Vitest turns an import into a getter that every call reads, while the bundle calls the function directly
     const target = floatAsInt
@@ -54,9 +54,8 @@ describe('floatAsInt perf', () => {
       '[test][floatAsInt] measured every path' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [891 +/- 0, 1035 +/- 39, 892 +/- 1]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [0 +/- 0, 0 +/- 0, 16 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [891 +/- 0, 1035 +/- 39, 892 +/- 1]
+    // gc.allocatedBytes.absoluteDiff: [0 +/- 0, 0 +/- 0, 16 +/- 0]
   })
 })

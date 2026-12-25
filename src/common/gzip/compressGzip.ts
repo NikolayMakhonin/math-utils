@@ -4,18 +4,16 @@ export type CompressLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 export type CompressGzipOptions = {
   /**
-   * Level 0 stores the data without compression.
-   * Level 1 is the fastest and compresses the worst, level 9 is the slowest and compresses the best.
-   * Binary data gains much more from higher levels than text. The time grows much faster
-   * than the size shrinks: a 1 MB text file becomes about 1.01 MB at level 0 in 1 ms,
-   * 400 kB at level 1 in 10 ms, 320 kB at level 9 in 100 ms
+   * Level 0 stores the data without compression. The levels 1 to 9 compress it. A higher level takes longer and often
+   * gives a smaller result. For example, 1 MB of JSON became 213 kB in 20 ms at level 1, 161 kB in 35 ms at level 6,
+   * and 160 kB in 43 ms at level 9, measured on one computer in Node.js 22
    */
   level: CompressLevel
 }
 
 /**
- * Like gzipSync of the Node.js module zlib, also in browsers: equal data at one level gives equal bytes whenever it is
- * compressed
+ * Like gzipSync of the Node.js module zlib, but works in browsers too. Equal data gives equal bytes at the same level,
+ * because the result holds no time of the compression
  */
 export function compressGzip(
   data: Uint8Array,

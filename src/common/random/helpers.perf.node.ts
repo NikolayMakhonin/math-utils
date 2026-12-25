@@ -5,7 +5,7 @@ import * as helpers from './helpers'
 import { Random } from './Random'
 
 describe('random helpers perf', () => {
-  // A call lasts a few steps of the counter, so each measured function makes many calls
+  // The time is measured in steps of a counter. Each measured function makes many calls, so that it lasts many steps
   const CALLS_COUNT = 100
   const ITEMS_COUNT = 16
 
@@ -111,10 +111,11 @@ describe('random helpers perf', () => {
         ' a function, randomItem, randomItems, randomEnum, and arrayShuffle' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [1702 +/- 1, 1765 +/- 39, 1702 +/- 0, 6256 +/- 39, 11710 +/- 369, 1954 +/- 39, 11628 +/- 430, 29717 +/- 813,
-    // 27262 +/- 39]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval, 40 of them for the generator:
-    // [56 +/- 0, 40 +/- 0, 40 +/- 0, 40 +/- 0, 40 +/- 0, 40 +/- 0, 18440 +/- 0, 29640 +/- 0, 40 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [1702 +/- 1, 1765 +/- 39, 1702 +/- 0, 6256 +/- 39, 11710 +/- 369, 1954 +/- 39,
+    // 11628 +/- 430, 29717 +/- 813, 27262 +/- 39]
+    // gc.allocatedBytes.absoluteDiff: [56 +/- 0, 40 +/- 0, 40 +/- 0, 40 +/- 0, 40 +/- 0, 40 +/- 0, 18440 +/- 0,
+    // 29640 +/- 0, 40 +/- 0]
+    // In each of these functions, 40 bytes are those of the generator that it creates
   })
 })

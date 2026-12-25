@@ -4,8 +4,8 @@ import { AbortSignalMock } from 'src/common/test/AbortSignalMock'
 import { abortSignalToPromise } from './abortSignalToPromise'
 
 describe('abortSignalToPromise', () => {
-  // A promise that settles in reaction to an abort settles within microtasks, so after a macrotask it still waits
-  // exclusively when no abort settles it
+  // An abort settles the promise within microtasks. So a promise that is still pending after a macrotask has got no
+  // abort
   async function isPending(promise: Promise<unknown>): Promise<boolean> {
     const pending = Symbol('pending')
     const macrotask = new Promise(resolve => {
@@ -38,7 +38,7 @@ describe('abortSignalToPromise', () => {
     await expect(promiseDontThrow).resolves.toBeUndefined()
   })
 
-  it('stays pending for a null signal and for a signal that never aborts, which keeps its subscription', async () => {
+  it('stays pending without a signal, and with a signal that never aborts, on which its subscription stays', async () => {
     expect(await isPending(abortSignalToPromise(null))).toBe(true)
     expect(await isPending(abortSignalToPromise(undefined))).toBe(true)
 

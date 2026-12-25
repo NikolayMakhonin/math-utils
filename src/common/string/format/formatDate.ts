@@ -1,9 +1,9 @@
 import { convertTimeZone } from 'src/common/time/timeZone'
 
 /**
- * Formats the time that the clocks of timeZone show at date as `YYYY-MM-DD HH:mm:ss`.
- * The default is the local time zone.
- * The dateTimeSeparator replaces the space, and timeSeparator replaces the colons.
+ * Gives `date` as a text of the form `YYYY-MM-DD HH:mm:ss`, by the clocks of timeZone. Without timeZone, it takes the
+ * local time zone.
+ * The argument dateTimeSeparator replaces the space, and timeSeparator replaces the colons.
  * A year above 9999 takes more digits. Throws for a negative year.
  * Returns 'Invalid Date' for an invalid date, also when timeZone moves it out of the range of Date
  */
@@ -13,7 +13,7 @@ export function formatDate(
   dateTimeSeparator?: null | string,
   timeSeparator?: null | string,
 ): string {
-  // The UTC getters of dateShown give the time that the clocks of timeZone show at date
+  // The UTC getters of dateShown give the time that the clocks of timeZone show at the moment `date`
   const dateShown = convertTimeZone(date, 'UTC', timeZone)
   const yearNumber = dateShown.getUTCFullYear()
   // The date is also invalid when timeZone moves it out of the range of Date

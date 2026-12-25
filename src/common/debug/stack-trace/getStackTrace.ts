@@ -1,6 +1,6 @@
 /**
- * Like new Error().stack, but only the frames, starting with the frame of the caller, and an empty string in an engine
- * whose errors have no stack
+ * Gives the stack trace of the code that calls it, like new Error().stack, but without the first line that names the
+ * error. The first frame is that of the caller. In an engine whose errors have no stack, it gives an empty text
  */
 export function getStackTrace(): string {
   const { stack } = new Error()

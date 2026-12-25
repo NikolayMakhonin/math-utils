@@ -124,7 +124,7 @@ describe('combineAbortSignals', () => {
     expect(reasons).toEqual(['reason'])
   })
 
-  it('a callback subscribed twice throws and leaves no subscription on the signals', () => {
+  it('subscribe throws for a callback that is subscribed already, and changes no subscription', () => {
     const abortSignal = new AbortSignalMock()
     const combined = combineAbortSignals(abortSignal)
     function callback() {}
@@ -147,7 +147,7 @@ describe('combineAbortSignals', () => {
     unsubscribe2()
     expect(abortSignal.subscriptionCount).toBe(0)
 
-    // The same callback again, which the first unsubscribe must not end
+    // Subscribes the same callback again. A second call of unsubscribe1 must not end this new subscription
     const unsubscribe3 = combined.subscribe(callback)
     unsubscribe1()
     expect(abortSignal.subscriptionCount).toBe(1)

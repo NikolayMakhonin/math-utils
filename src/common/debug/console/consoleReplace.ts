@@ -7,7 +7,7 @@ import type { EnumOf } from 'src/common/types/common'
 import { methodsReplace } from './methodsReplace'
 
 // docs: https://console.spec.whatwg.org/
-/** The name of a method of the console. The list holds every method of the Console Standard */
+/** The name of a method of the console. The object ConsoleMethod lists every method of the Console Standard */
 export type ConsoleMethod = EnumOf<typeof ConsoleMethod>
 export const ConsoleMethod = {
   log: 'log',
@@ -34,16 +34,17 @@ export const ConsoleMethod = {
 const CONSOLE_METHODS: ConsoleMethod[] =
   /* @__PURE__ */ Object.values(ConsoleMethod)
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- With unknown, the global console would not fit ConsoleMethods,
-   because its assert takes a boolean, and a handler could not read a property of an argument */
+/* eslint-disable @typescript-eslint/no-explicit-any -- With the type `unknown`, the global console would not fit
+   ConsoleMethods, because its method assert takes a boolean, and a handler could not read a property of an argument */
 
 /** An object with every method of the console, such as the global console */
 export type ConsoleMethods = Record<ConsoleMethod, (...args: any[]) => void>
 
 /**
- * Gets every call of a replaced console, the name of the method as level and its arguments as args.
- * The object console holds the methods from before the replacement, by which the handler can print. A call of the global
- * console inside the handler would call the handler again
+ * Called in place of every method of a replaced console. The argument `level` is the name of the called method, and
+ * `args` holds its arguments.
+ * The argument `console` holds the methods from before the replacement. To print, the handler has to use these methods,
+ * because a call of the global console inside the handler would call the handler again
  */
 export type WithConsoleReplaceHandler = (
   console: ConsoleMethods,
@@ -53,9 +54,11 @@ export type WithConsoleReplaceHandler = (
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /**
- * Replaces every method of the global console by a call of handler. Returns a function that ends the replacement.
- * Replacements can overlap and end in any order. The last one gets the calls, and the console that its handler gets
- * passes them to the one before it. After the end of all of them the console has its original methods again
+ * Replaces every method of the global console, so that a call of any of them calls handler instead. Returns a function
+ * that ends the replacement.
+ * Several replacements can overlap and end in any order. The one that started last gets the calls. The console that its
+ * handler gets passes a call on to the replacement that started before it. When all of them have ended, the console has
+ * its original methods again
  */
 export function consoleReplace(handler: WithConsoleReplaceHandler): () => void {
   return methodsReplace(console, CONSOLE_METHODS, replacements, handler)

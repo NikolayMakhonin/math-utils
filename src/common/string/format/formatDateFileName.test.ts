@@ -15,11 +15,11 @@ describe('formatDateFileName', () => {
     )
   })
 
-  it('invalid date', () => {
+  it("gives 'Invalid Date' for an invalid date", () => {
     test(new Date(NaN), 'UTC', 'Invalid Date')
   })
 
-  it('negative year', () => {
+  it('throws if the year is negative in the time zone', () => {
     const error = new Error('[formatDate] Negative year (-1) is not supported')
     test(new Date('0000-06-15T00:00:00.000Z'), 'UTC', '0000-06-15_00-00-00')
     expect(() =>

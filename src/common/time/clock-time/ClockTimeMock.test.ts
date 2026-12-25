@@ -47,7 +47,7 @@ describe('ClockTimeMock', () => {
     expect(order).toEqual(timers)
   })
 
-  it('a timer that a handler sets runs in the same step when it is due in it', () => {
+  it('a timer that a handler creates during setValue runs in the same call if it is due by the new time', () => {
     const clockTimeMock = new ClockTimeMock()
     const times: number[] = []
     function handler() {
@@ -112,7 +112,7 @@ describe('ClockTimeMock', () => {
     expect(runsCount).toBe(2)
   })
 
-  it('a timer that moves the time further than setValue leaves it there', () => {
+  it('if a timer moves the time further than setValue has to, setValue does not move it back', () => {
     const clockTimeMock = new ClockTimeMock()
     const times: number[] = []
     clockTimeMock.setTimeout(() => {
@@ -150,7 +150,7 @@ describe('ClockTimeMock', () => {
         ),
       )
     }
-    // A rejected time or timeout runs no timer, adds none, and leaves value()
+    // The calls that threw have run no timer, added none, and not changed value()
     expect(hasRun).toBe(false)
     expect(clockTimeMock.queueSize).toBe(1)
     expect(clockTimeMock.value()).toBe(1)
