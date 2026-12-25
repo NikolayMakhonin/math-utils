@@ -82,6 +82,8 @@ const FILES = [
   'src/common/number/floatAsInt.*',
   'src/common/string/color/**',
   'src/common/async/priority-queue/**',
+  'src/common/time/clock-date/**',
+  'src/node/test/size/**/*.ts',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

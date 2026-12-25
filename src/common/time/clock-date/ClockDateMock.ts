@@ -2,15 +2,19 @@ import { type IClockTime, ClockTimeMock } from '../clock-time'
 import type { IClockDate } from './contracts'
 
 export type ClockDateMockOptions = {
-  /** Advances value() by the time it counts. Default: value() changes only by setValue() */
+  /** The clock whose time advances value(). Default: none, so value() changes only by setValue() */
   clockTime?: null | IClockTime
 }
 
+/**
+ * A clock of dates for tests. value() starts at 0. setValue() sets it, and the time of the option clockTime advances
+ * it. Nothing else changes it, so without clockTime it stands still
+ */
 export class ClockDateMock implements IClockDate {
   readonly #clockTime: IClockTime
-  #dateSet: number = 0
+  #dateSet = 0
   #timeSet: number
-  #dateUnique: number = 0
+  #dateUnique = 0
 
   constructor(options?: null | ClockDateMockOptions) {
     this.#clockTime = options?.clockTime ?? new ClockTimeMock()
@@ -28,7 +32,10 @@ export class ClockDateMock implements IClockDate {
   }
 
   value(): number {
-    return this.#dateSet + this.#clockTime.value() - this.#timeSet
+    // The subtraction has to come first, because a sum with a fraction is rounded. At the time 24.1, a date set to 1000
+    // would come out as 1000 + 24.1 - 24.1, which is 999.9999999999999
+    const timePassed = this.#clockTime.value() - this.#timeSet
+    return this.#dateSet + timePassed
   }
 
   valueUnique(): number {

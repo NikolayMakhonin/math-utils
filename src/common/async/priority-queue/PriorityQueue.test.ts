@@ -2,7 +2,10 @@ import { AbortControllerFast } from '@flemist/abort-controller-fast'
 import { describe, it, expect } from 'vitest'
 import { PriorityQueue } from './PriorityQueue'
 import { AbortSignalMock } from 'src/common/test/AbortSignalMock'
-import { priorityCreate } from 'src/common/async/priority/Priority'
+import {
+  type Priority,
+  priorityCreate,
+} from 'src/common/async/priority/Priority'
 import { ManualPromise } from 'src/common/async/promise/ManualPromise'
 import { waitMicrotasks } from 'src/common/async/wait/waitMicrotasks'
 
@@ -20,7 +23,7 @@ describe('PriorityQueue', () => {
     expect(await queue.run(undefined)).toBeNull()
   })
 
-  it('gives the error of func, and the next runs go on', async () => {
+  it('gives the error of func, and then starts the next functions', async () => {
     const queue = new PriorityQueue()
     const error = new Error('test')
     const thrown = queue.run(() => {
@@ -53,8 +56,11 @@ describe('PriorityQueue', () => {
     expect(log).toEqual(['first starts', 'first ends', 'second'])
   })
 
-  it('runs the lowest priority first, and equal ones in the order of the calls', async () => {
-    /** Adds a run for each order and gives their indexes in the order of the runs */
+  it('starts the function with the smallest priority first, and equal ones in the order of the calls', async () => {
+    /**
+     * Adds one function for each number, with this number as its priority, or without a priority for null. Expected
+     * holds the indexes of these numbers in the order in which the functions should start
+     */
     async function test(orders: (number | null)[], expected: number[]) {
       const queue = new PriorityQueue()
       const result: number[] = []
@@ -71,39 +77,72 @@ describe('PriorityQueue', () => {
     await test([3, 1, 2], [1, 2, 0])
     await test([1, 0, 1, 0], [1, 3, 0, 2])
     await test([null, null, null], [0, 1, 2])
-    // A run without a priority takes its call number, 1 for the first call, as the first part of its priority
-    await test([null, 2, 1, 0], [3, 0, 2, 1])
+    // No priority is the same as the priority 0
+    await test([2, null, 1, 0, -1], [4, 1, 3, 2, 0])
+    await test([0, null, 0, null], [0, 1, 2, 3])
   })
 
-  it('a run that comes a microtask later still gets its place', async () => {
-    const queue = new PriorityQueue()
-    const log: string[] = []
-    const low = queue.run(() => {
-      log.push('low')
-    }, priorityCreate(1))
-    await Promise.resolve()
-    const high = queue.run(() => {
-      log.push('high')
-    }, priorityCreate(0))
-    await Promise.all([low, high])
-    expect(log).toEqual(['high', 'low'])
+  it('the order does not depend on how many functions the queue has run before', async () => {
+    /** Adds two functions ten times. The second one has the smaller priority, so it should start first every time */
+    async function test(priority: Priority, prioritySmaller: Priority | null) {
+      const queue = new PriorityQueue()
+      for (let i = 0; i < 10; i++) {
+        const log: string[] = []
+        await Promise.all([
+          queue.run(() => {
+            log.push('larger priority')
+          }, priority),
+          queue.run(() => {
+            log.push('smaller priority')
+          }, prioritySmaller),
+        ])
+        expect(log).toEqual(['smaller priority', 'larger priority'])
+      }
+    }
+
+    await test(priorityCreate(10), null)
+    // The first priority has the parts 0 and 5, the second one only the part 0
+    await test(priorityCreate(5, priorityCreate(0)), priorityCreate(0))
   })
 
-  it('a run that follows the end of another one goes before lower priorities', async () => {
+  it('a smaller priority starts first also when it is added two microtasks after the other one', async () => {
+    for (let microtasksCount = 0; microtasksCount <= 2; microtasksCount++) {
+      const queue = new PriorityQueue()
+      const log: string[] = []
+      const first = queue.run(() => {
+        log.push('priority 1')
+      }, priorityCreate(1))
+      for (let i = 0; i < microtasksCount; i++) {
+        await Promise.resolve()
+      }
+      const second = queue.run(() => {
+        log.push('priority 0')
+      }, priorityCreate(0))
+      await Promise.all([first, second])
+      expect(log).toEqual(['priority 0', 'priority 1'])
+    }
+  })
+
+  it('code that awaits a function can add the next one before a larger priority starts', async () => {
     const queue = new PriorityQueue()
     const log: string[] = []
-    async function runTwice(name: string, order: number) {
+    async function runTwice(order: number) {
       for (let i = 0; i < 2; i++) {
         await queue.run(() => {
-          log.push(name)
+          log.push(`priority ${order}`)
         }, priorityCreate(order))
       }
     }
-    await Promise.all([runTwice('low', 1), runTwice('high', 0)])
-    expect(log).toEqual(['high', 'high', 'low', 'low'])
+    await Promise.all([runTwice(1), runTwice(0)])
+    expect(log).toEqual([
+      'priority 0',
+      'priority 0',
+      'priority 1',
+      'priority 1',
+    ])
   })
 
-  it('a task waits for setReadyToRun(true), and other runs go on', async () => {
+  it('a task waits for setReadyToRun(true), and meanwhile the queue starts other functions', async () => {
     const queue = new PriorityQueue()
     const log: string[] = []
     const task = queue.runTask(() => {
@@ -120,7 +159,7 @@ describe('PriorityQueue', () => {
     expect(log).toEqual(['run', 'task'])
   })
 
-  it('a ready task has the place of its call', async () => {
+  it('among equal priorities, the order of runTask decides, not that of setReadyToRun', async () => {
     const queue = new PriorityQueue()
     const log: string[] = []
     const tasks = ['0', '1', '2'].map(name =>
@@ -137,7 +176,7 @@ describe('PriorityQueue', () => {
     expect(log).toEqual(['0', '2', 'run'])
   })
 
-  it('setReadyToRun(false) takes the readiness back', async () => {
+  it('a task has to wait again after setReadyToRun(false)', async () => {
     const queue = new PriorityQueue()
     let runCount = 0
     const task = queue.runTask(() => {
@@ -158,18 +197,26 @@ describe('PriorityQueue', () => {
     expect(runCount).toBe(1)
   })
 
-  it('many runs behind a task that is not ready', async () => {
-    const queue = new PriorityQueue()
-    const task = queue.runTask(() => 'task')
-    // An earlier version searched the heap for a ready item before each run, which took 3.7 s for 1000 runs
-    const runs = Array.from({ length: 3000 }, (_, i) => queue.run(() => i))
-    expect(await runs[runs.length - 1]).toBe(runs.length - 1)
-    task.setReadyToRun(true)
-    expect(await task.result).toBe('task')
-  })
+  // A queue that searches all its functions for the next ready one at each start exceeds the time limit of this test:
+  // an earlier version did so and needed 3.7 s here
+  it(
+    'a waiting task does not slow down the other functions',
+    { timeout: 1000 },
+    async () => {
+      const queue = new PriorityQueue()
+      const task = queue.runTask(() => 'task')
+      const runs = Array.from({ length: 1000 }, (_, i) => queue.run(() => i))
+      expect(await runs[runs.length - 1]).toBe(runs.length - 1)
+      task.setReadyToRun(true)
+      expect(await task.result).toBe('task')
+    },
+  )
 
   it('an abort rejects at once what waits, and func never starts', async () => {
-    /** Aborts before the calls, or while a run, a ready task, and a task that is not ready wait */
+    /**
+     * Adds a function by run, a ready task, and a task that is not ready, all with one signal. The signal aborts before
+     * they are added if isAbortedBefore is true, and while they wait otherwise
+     */
     async function test(isAbortedBefore: boolean) {
       const queue = new PriorityQueue()
       const abortController = new AbortControllerFast()
@@ -179,7 +226,8 @@ describe('PriorityQueue', () => {
       function func() {
         log.push('aborted')
       }
-      // It runs until the rejections have come, so they do not wait for a turn
+      // This function runs until the test has received all rejections. If a rejection waited for the turn of its
+      // function, it would never come, and the test would fail
       const wait = new ManualPromise()
       const first = queue.run(() => wait.promise)
 
@@ -210,7 +258,7 @@ describe('PriorityQueue', () => {
     await test(false)
   })
 
-  it('func gets the abort signal, and an abort during its run leaves the result to it', async () => {
+  it('func gets the abort signal, and an abort while func runs does not change its result', async () => {
     const queue = new PriorityQueue()
     const abortController = new AbortControllerFast()
     const { signal } = abortController
@@ -227,13 +275,14 @@ describe('PriorityQueue', () => {
     expect(await queue.run(abortSignal => abortSignal)).toBeNull()
   })
 
-  it('an abort stops a run also when an earlier subscriber of the signal throws', async () => {
+  it('a function does not start after an abort, also when another callback of the signal throws', async () => {
     const queue = new PriorityQueue()
     const abortController = new AbortControllerFast()
     const { signal } = abortController
     const reason = new Error('reason')
     const error = new Error('subscriber')
-    // The signal calls its subscribers one after another, so the queue does not hear of the abort
+    // The signal calls its callbacks one after another and stops at one that throws, so it does not call the callback
+    // of the queue, which was subscribed later
     signal.subscribe(() => {
       throw error
     })
@@ -250,7 +299,7 @@ describe('PriorityQueue', () => {
     expect(isStarted).toBe(false)
   })
 
-  it('a run unsubscribes from the abort signal when it leaves the queue', async () => {
+  it('the queue keeps no subscription to the abort signal of a function that has started', async () => {
     const abortSignal = new AbortSignalMock()
     const queue = new PriorityQueue()
     expect(await queue.run(() => 1, null, abortSignal)).toBe(1)

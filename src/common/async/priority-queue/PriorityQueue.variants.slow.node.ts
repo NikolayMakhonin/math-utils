@@ -8,18 +8,19 @@
  * - action-N - Nth action (0-indexed), where N is the action id
  *
  * Actions:
- * - Actions - generated action list with all parameters; those with the same addTime are added in this order
+ * - Actions - the list of the generated actions with all parameters; actions with the same addTime are added to the
+ *   queue in the order of this list
  * - added - action added to queue after addTime delay
  * - started - function of the action started
  * - ended - promise of the action settled
  *
  * Parameters:
  * - id - action identifier
- * - priority - priority value or null
- * - addTime - time offset when action is added to queue
- * - readyToRunTime - time offset from addTime when task becomes ready to run, null for immediate
- * - abortTime - time offset from addTime when abort fires, null for no abort
- * - duration - execution duration, 0 for a synchronous function
+ * - priority - the number of the priority, the smallest starts first, or null for no priority
+ * - addTime - milliseconds from the start of the test until the action is added to the queue
+ * - readyToRunTime - milliseconds from addTime until setReadyToRun(true) of runTask, or null for an action added by run
+ * - abortTime - milliseconds from addTime until its signal aborts, or null for no abort
+ * - duration - milliseconds that its function runs, or 0 for a synchronous function
  * - throwError - whether the function throws TEST_ERROR at its end
  * - time - mock time from the start of the test
  * - result - action id, or message of the error, TEST_ERROR or TEST_ABORT with the action id
@@ -35,11 +36,7 @@
  */
 import { describe, it, assert } from 'vitest'
 import { PriorityQueue } from './PriorityQueue'
-import {
-  type Priority,
-  priorityCompare,
-  priorityCreate,
-} from 'src/common/async/priority/Priority'
+import { priorityCreate } from 'src/common/async/priority/Priority'
 import { createTestVariants } from '@flemist/test-variants'
 import {
   AbortControllerFast,
@@ -89,7 +86,7 @@ const testVariants = createTestVariants(async (args: TestVariantsArgs) => {
       const context = generateContext({ rnd: rnd.clone(), args, log: true })
       await test({ context })
     } catch {
-      // Ignore re-run error, throw original
+      // The second run only writes the log. It fails with the same error, which is thrown below
     }
     throw err
   }
@@ -184,18 +181,16 @@ type Events = {
 /** An action as the queue gets it. It can start from timeReady on, unless timeAbort has come by then */
 type Call = {
   action: Action
-  priority: Priority
   timeReady: number
   timeAbort: number
 }
 
-function createCall(action: Action, index: number): Call {
+function createCall(action: Action): Call {
   const { addTime, readyToRunTime, abortTime } = action
   return {
     action,
-    // The queue adds the number of the call as the last part
-    priority: priorityCreate(index + 1, priorityCreate(action.priority)),
-    // A timer of 0 ms runs after the queue has taken an action at that time, so it counts as half a millisecond later
+    // A timer of 0 ms fires within the same millisecond, but only after the queue has started an action that was ready
+    // already. The added half a millisecond puts the action after that one
     timeReady: addTime + (readyToRunTime === 0 ? 0.5 : (readyToRunTime ?? 0)),
     timeAbort: abortTime == null ? Infinity : addTime + abortTime,
   }
@@ -209,19 +204,21 @@ function compareAddTime(a: Action, b: Action): number {
 function getNextCall(waiting: Set<Call>, timeFree: number): Call {
   // eslint-disable-next-line sonarjs/reduce-initial-value -- calcExpectedEvents stops once waiting is empty
   return [...waiting].reduce((a, b) => {
+    // The set keeps the order in which the calls came, so a is always the earlier one
     const timeA = Math.max(timeFree, a.timeReady)
     const timeB = Math.max(timeFree, b.timeReady)
     const isFirst =
       timeA === timeB
-        ? priorityCompare(a.priority, b.priority) < 0
+        ? (a.action.priority ?? 0) <= (b.action.priority ?? 0)
         : timeA < timeB
     return isFirst ? a : b
   })
 }
 
 /**
- * What the queue should do with the actions. Whenever it is free, it starts the action that can start first, and among
- * those that can start at the same moment the one with the lowest priority
+ * What the queue should do with the actions. Whenever no function runs, it starts the action that can start at the
+ * earliest time. If there are several, it starts the one with the smallest priority, where null counts as 0. If several
+ * of them have this priority, it starts the one that was added first
  */
 function calcExpectedEvents(actions: Action[]): Events {
   const events: Events = { starts: [], ends: [] }
@@ -254,7 +251,7 @@ type TestContext = {
   clock: ClockMock
   /** The value of the clock at the start of the test */
   timeOrigin: number
-  /** The test adds each at its addTime, and those with the same addTime in this order */
+  /** The test adds each action to the queue at its addTime, those with the same addTime in the order of this list */
   actions: Action[]
   actual: Events
   expected: Events
@@ -286,7 +283,8 @@ async function runAction(context: TestContext, action: Action): Promise<void> {
     if (log) {
       console.log(`[test][action-${id}] started; time: ${time}`)
     }
-    // An error here becomes the result of the action, which the model does not expect
+    // If this check throws, its error becomes the result of the action, like any error of its function. checkEvents
+    // then finds a result that differs from the expected one, and the test fails
     assert.strictEqual(abortSignal, abortController?.signal ?? null)
     return duration === 0
       ? end()
@@ -344,12 +342,13 @@ async function test({ context }: TestOptions): Promise<void> {
   for (const action of context.actions) {
     void runAction(context, action)
   }
-  // It ends when no timer of the clock is left, so an action that has not ended by then never ends
+  // Waits until the clock has no timers left. An action that has not ended by then would never end, and checkEvents
+  // finds that its end is missing
   await waitClockTimeMock(context.clock.time)
   checkEvents(context)
 }
 
-describe('PriorityQueue', { timeout: 7 * 60 * 60 * 1000 }, () => {
+describe('PriorityQueue', () => {
   it('variants', async () => {
     await testVariants({
       actionsCount: Array.from({ length: 100 }, (_, i) => i + 1),

@@ -1,9 +1,8 @@
 /**
- * Like a version number such as 1.2.3, compared by priorityCompare part by part
- * from the first part, the lower first, where a missing part counts as 0.
- * The order is the last part, and parent holds the parts before it.
- * The constructor throws for an order of NaN, which priorityCompare cannot place
- * before or after another order
+ * Like a version number such as 1.2.3. The parts are compared one by one from the first one, so 1.2 is smaller than
+ * 1.10. A missing part counts as 0, so 1.2 is equal to 1.2.0.
+ * `order` is the last part, and `parent` holds all parts before it.
+ * The constructor throws if `order` is NaN, because NaN is neither smaller nor larger than another number
  */
 export class Priority {
   readonly order: number
@@ -56,8 +55,8 @@ export function priorityCreate(
 }
 
 /**
- * The order of priorities, as a comparator for Array.prototype.sort.
- * Null and undefined count as a priority of 0
+ * Compares two priorities, as a comparator for Array.prototype.sort that puts the smallest one first. Null and
+ * undefined count as the priority 0
  */
 export function priorityCompare(
   a: Priority | null | undefined,
@@ -67,14 +66,12 @@ export function priorityCompare(
   let restA = a ?? null
   let restB = b ?? null
   let result = 0
-  // The loop can go only from a priority to its parent, so from the last part to
-  // the first, and a part that differs replaces the result of the parts after it.
-  // The loop ends when both have no parts left, or earlier at a parent that both
-  // hold as one object, because the parts that are left are the same then
+  // A priority knows only its parent, so the loop goes from the last part to the first. An earlier part outweighs all
+  // later ones, so a difference replaces the result that the later parts gave.
+  // The loop ends when no parts are left, or when a and b reach one parent object, because the rest is equal then
   while (restA !== restB) {
     if (restA == null || restB == null) {
-      // One of them has fewer parts. It gets the missing ones as zeros, because a
-      // missing part counts as 0, and the comparison starts again
+      // One of the priorities has fewer parts. The comparison starts again with zeros in place of its missing parts
       return priorityCompare(addZeros(a, restB), addZeros(b, restA))
     }
     if (restA.order !== restB.order) {
@@ -86,7 +83,7 @@ export function priorityCompare(
   return result
 }
 
-// The priority with a last part of 0 added for every part of missingParts
+// Adds as many parts of 0 to the end of the priority as missingParts has parts
 function addZeros(
   priority: Priority | null | undefined,
   missingParts: Priority | null,

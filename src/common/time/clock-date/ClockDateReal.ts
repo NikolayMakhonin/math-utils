@@ -1,4 +1,4 @@
-import type { NumberRange } from 'src/common/types'
+import type { NumberRange } from 'src/common/types/common'
 import { type IClockTime, clockTimeReal } from '../clock-time'
 import type { IClockDate } from './contracts'
 
@@ -7,16 +7,24 @@ export type ClockDateRealOptions = {
   clockTime?: null | IClockTime
 }
 
-/** Like Date.now(), but can be corrected to real time */
+/**
+ * Like Date.now(), but can be corrected to real time by updateDate or updateOffset. Before the first update, value() is
+ * Date.now(). After it, value() advances with the elapsed time, so setting the device clock back does not change it.
+ * If Date.now() jumps ahead of the elapsed time by more than DATE_JUMP_MINIMUM, value() jumps with it, because the
+ * device may have slept
+ */
 export class ClockDateReal implements IClockDate {
   readonly #clockTime: IClockTime
-  #dateUnique: number = 0
-  #dateBase: number | null = null
-  #timeBase: number = 0
-  #dateReading: number = 0
-  #timeReading: number = 0
-  #dateMinimum: number | null = null
-  #timeDateMinimum: number = 0
+  // The origin of a date is the value that the date had when clockTime showed 0, like performance.timeOrigin. So a date
+  // that advances with the elapsed time is its origin plus clockTime.value()
+  /** The origin of value(), or null before the first update */
+  #dateOrigin: number | null = null
+  /** The origin of dateMinimum, or null while dateMinimum is null */
+  #dateMinimumOrigin: number | null = null
+  /** The origin of Date.now() at its last reading. It moves when Date.now() jumps */
+  #dateDeviceOrigin = 0
+  /** The last result of valueUnique() */
+  #dateUnique = 0
 
   constructor(options?: null | ClockDateRealOptions) {
     this.#clockTime = options?.clockTime ?? clockTimeReal
@@ -24,26 +32,22 @@ export class ClockDateReal implements IClockDate {
 
   /** Milliseconds that value() adds to Date.now() at this moment, or null before the first update */
   get offset(): number | null {
-    if (this.#dateBase == null) {
-      return null
-    }
-    return this.value() - Date.now()
-  }
-
-  /** Lower bound of real time from the updates, or null before an update gives one */
-  get dateMinimum(): number | null {
-    if (this.#dateMinimum == null) {
-      return null
-    }
-    return Math.floor(
-      this.#dateMinimum + this.#clockTime.value() - this.#timeDateMinimum,
-    )
+    return this.#dateOrigin == null ? null : this.value() - Date.now()
   }
 
   /**
-   * Corrects value() by a measured range of real time.
-   * If value() lies outside the range, moves it into the range.
-   * Sets dateMinimum to the lower end of the range.
+   * The earliest date that real time can have at this moment. It comes from the last update and advances with the
+   * elapsed time. It is null before the first update, and after updateOffset(offset, null)
+   */
+  get dateMinimum(): number | null {
+    return this.#dateMinimumOrigin == null
+      ? null
+      : Math.floor(this.#dateMinimumOrigin + this.#clockTime.value())
+  }
+
+  /**
+   * Corrects value() by a measured range of real time. If value() lies outside the range, moves it into the range. Sets
+   * dateMinimum to the lower end of the range. Throws unless the range holds two finite numbers with from <= to.
    * Call it right after the measurement, because real time leaves the range while other code runs
    */
   updateDate(range: NumberRange): void {
@@ -54,14 +58,13 @@ export class ClockDateReal implements IClockDate {
       )
     }
     const date = this.value()
-    this.#setValue(date < from || date > to ? (from + to) / 2 : date)
-    this.#dateMinimum = from
-    this.#timeDateMinimum = this.#clockTime.value()
+    // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- It takes the middle of the range
+    this.#setValue(date < from || date > to ? (from + to) / 2 : date, from)
   }
 
   /**
-   * Sets offset and dateMinimum.
-   * After the call, value() is Date.now() plus offset, but not less than dateMinimum
+   * Sets offset and dateMinimum. After the call, value() is Date.now() plus offset, but not less than dateMinimum.
+   * Throws if a given number is not finite
    */
   updateOffset(offset: number, dateMinimum: number | null): void {
     if (!Number.isFinite(offset)) {
@@ -75,28 +78,25 @@ export class ClockDateReal implements IClockDate {
       )
     }
     const date = Date.now() + offset
-    this.#setValue(
-      dateMinimum != null && date < dateMinimum ? dateMinimum : date,
-    )
-    this.#dateMinimum = dateMinimum
-    this.#timeDateMinimum = this.#clockTime.value()
+    this.#setValue(Math.max(date, dateMinimum ?? date), dateMinimum)
   }
 
   value(): number {
-    if (this.#dateBase == null) {
-      return Date.now()
-    }
     const date = Date.now()
-    const time = this.#clockTime.value()
-    // The time of a sleep must count, and a device clock set forward
-    // cannot be told apart from a sleep
-    const dateJump = date - this.#dateReading - (time - this.#timeReading)
-    if (dateJump > DATE_JUMP_MINIMUM) {
-      this.#dateBase += dateJump
+    if (this.#dateOrigin == null) {
+      return date
     }
-    this.#dateReading = date
-    this.#timeReading = time
-    return Math.floor(this.#dateBase + time - this.#timeBase)
+    const time = this.#clockTime.value()
+    const dateDeviceOrigin = date - time
+    // Between the last reading and this one, Date.now() advanced by this much more than the elapsed time
+    const dateJump = dateDeviceOrigin - this.#dateDeviceOrigin
+    this.#dateDeviceOrigin = dateDeviceOrigin
+    // While the device sleeps, clockTime may stand still, so value() has to take the time of the sleep from Date.now().
+    // A device clock set forward gives the same jump, so value() follows it too
+    if (dateJump > DATE_JUMP_MINIMUM) {
+      this.#dateOrigin += dateJump
+    }
+    return Math.floor(this.#dateOrigin + time)
   }
 
   /**
@@ -109,15 +109,14 @@ export class ClockDateReal implements IClockDate {
     return next
   }
 
-  /** Sets value() to the given value at this moment */
-  #setValue(date: number): void {
+  /** Sets value() and dateMinimum to the given dates at this moment */
+  #setValue(date: number, dateMinimum: number | null): void {
     const time = this.#clockTime.value()
-    this.#dateBase = date
-    this.#timeBase = time
-    this.#dateReading = Date.now()
-    this.#timeReading = time
-    // After an update moves value() far back, valueUnique() restarts from value().
-    // Otherwise valueUnique() would stay above value() by the whole move for as long as this ClockDateReal exists
+    this.#dateOrigin = date - time
+    this.#dateMinimumOrigin = dateMinimum == null ? null : dateMinimum - time
+    this.#dateDeviceOrigin = Date.now() - time
+    // After an update moves value() far back, valueUnique() restarts from value(). Otherwise valueUnique() would stay
+    // above value() by the whole move for as long as this ClockDateReal exists
     if (this.#dateUnique - date > DATE_UNIQUE_AHEAD_MAXIMUM) {
       console.warn(
         `[ClockDateReal][setValue] value() moved back below the last valueUnique() by ${this.#dateUnique - date} ms`,
@@ -129,13 +128,14 @@ export class ClockDateReal implements IClockDate {
 
 export const clockDateReal = /* @__PURE__ */ new ClockDateReal()
 
-// A second: far above the rounding of Date.now() and performance.now().
-// Ignoring a smaller jump leaves value() off by at most a second.
-// That is the precision of internet time
-/** When Date.now() gets ahead of the elapsed time by more than this, it counts as a sleep or a device clock set forward */
+// A second is far more than the rounding errors of Date.now() and performance.now(). Smaller jumps are ignored, so each
+// of them can leave value() wrong by up to a second. Internet time is no more exact, because servers send whole seconds
+/**
+ * A jump of Date.now() ahead of the elapsed time by more than this many milliseconds counts as a sleep of the device or
+ * as a device clock set forward
+ */
 export const DATE_JUMP_MINIMUM = 1000
 
-// Ten minutes: an update that moves value() back by more means a wrong device clock, not drift.
-// After a smaller move back, valueUnique() stays strictly increasing
-/** How far valueUnique() can stay ahead of value() after an update. Beyond it, valueUnique() restarts from value() */
-const DATE_UNIQUE_AHEAD_MAXIMUM = 10 * 60 * 1000
+// After an update, valueUnique() can stay ahead of value() by up to 10 minutes. An update that moves value() back by
+// more corrects a device clock that was set wrong, not the drift of a clock that was right
+const DATE_UNIQUE_AHEAD_MAXIMUM = 600_000

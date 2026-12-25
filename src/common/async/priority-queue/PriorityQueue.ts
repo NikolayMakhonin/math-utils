@@ -8,7 +8,6 @@ import { PairingHeap, type PairingNode } from '@flemist/pairing-heap'
 import {
   type Priority,
   priorityCompare,
-  priorityCreate,
 } from 'src/common/async/priority/Priority'
 import type {
   IAbortSignalFast,
@@ -18,16 +17,13 @@ import { EMPTY_FUNC } from 'src/common/constants'
 import { isPromiseLike } from 'src/common/async/promise/isPromiseLike'
 import { ManualPromise } from 'src/common/async/promise/ManualPromise'
 
-/**
- * Runs functions one at a time. The lowest priority goes first, and equal priorities go in the order of their calls.
- * Functions that the same synchronous code adds are all in the queue before the first of them starts.
- * A call without a priority takes its number, 1 for the first call, as the first part of its priority, so it competes
- * with the first parts of the given priorities
- */
+/** Runs functions one at a time. IPriorityQueue describes their order */
 export class PriorityQueue implements IPriorityQueue, IPriorityQueueRunTask {
-  // A task that is not ready to run stays out of it, so that the loop never searches for an item that can run
+  // Holds the items that are ready and wait for their turn, and gives the one that starts next. A task that is not
+  // ready stays out of it. Otherwise each start would have to search for the next ready item, which is slow in a long
+  // queue
   readonly #readyItems = new PairingHeap<QueueItem<unknown>>({
-    lessThanFunc: hasLowerPriority,
+    lessThanFunc: startsBefore,
   })
   #callsCount = 0
   #isRunning = false
@@ -64,8 +60,8 @@ export class PriorityQueue implements IPriorityQueue, IPriorityQueueRunTask {
     const { promise, resolve, reject } = new ManualPromise<T>()
     this.#callsCount++
     const item: QueueItem<T> = {
-      // The call number as the last part keeps equal priorities in the order of the calls
-      priority: priorityCreate(this.#callsCount, priority),
+      priority,
+      callNumber: this.#callsCount,
       func,
       abortSignal: abortSignal ?? null,
       promise,
@@ -105,13 +101,15 @@ export class PriorityQueue implements IPriorityQueue, IPriorityQueueRunTask {
   }
 
   async #runReadyItems(): Promise<void> {
-    // Lets the synchronous code fill the queue before the first run, so that the runs go in the order of the
-    // priorities. Tests show that only this long form interrupts it reliably
+    // Waits for the end of the synchronous code that adds functions, so that all of them are in the queue before the
+    // first one starts. This wait and the one in the loop are long enough for one more case. A function can be added
+    // two microtasks after the first one and still start before it, if its priority is smaller. With
+    // `await Promise.resolve()` in place of this line, that would work only one microtask after the first one
     await Promise.resolve().then(EMPTY_FUNC)
 
     /* eslint-disable no-await-in-loop -- The functions run one at a time */
     while (true) {
-      // The code that waits for the end of a run can add its next one before the loop takes an item
+      // The code that awaits the result of a function can add its next function here, before the queue takes an item
       await Promise.resolve()
 
       const item = this.#readyItems.deleteMin()
@@ -121,11 +119,13 @@ export class PriorityQueue implements IPriorityQueue, IPriorityQueueRunTask {
       }
       item.isWaiting = false
       item.node = null
-      // A signal that outlives the run would keep the item until it aborts
+      // Without this, a signal that lives longer than the function would keep the item in memory
       item.unsubscribe?.()
 
       const { func, abortSignal } = item
-      // An abort takes its item out of the queue, unless an earlier subscriber of the signal throws
+      // An abort takes its item out of the queue through the callback in #createItem. But the signal calls its
+      // callbacks one after another and stops at the first one that throws. If that one was subscribed before the
+      // callback in #createItem, the item is still in the queue after the abort and gets here
       if (abortSignal?.aborted) {
         item.reject(abortSignal.reason)
         continue
@@ -143,23 +143,24 @@ export class PriorityQueue implements IPriorityQueue, IPriorityQueueRunTask {
 
 // A call of run or runTask
 type QueueItem<T> = {
-  readonly priority: Priority
+  readonly priority: Priority | null | undefined
+  readonly callNumber: number
   readonly func: PriorityQueueRunFunc<T> | null | undefined
   readonly abortSignal: IAbortSignalFast | null
   readonly promise: Promise<T>
-  // A method, because TypeScript compares its parameter loosely, so one queue can hold items with results of every type
+  // One queue holds items with results of different types, so an item of any type has to be assignable to
+  // QueueItem<unknown>. TypeScript allows this only while resolve is written as a method, not as a property that holds
+  // a function
   resolve(value: T): void
   reject(reason: unknown): void
-  /** Whether func can still start: it has not started yet, and no abort has come */
+  /** True until func starts or the abort signal aborts */
   isWaiting: boolean
-  /** The place of a ready item in the queue */
+  /** The node of the item in #readyItems, or null while the item is not there */
   node: PairingNode<QueueItem<unknown>> | null
   unsubscribe: IUnsubscribe | null
 }
 
-function hasLowerPriority(
-  a: QueueItem<unknown>,
-  b: QueueItem<unknown>,
-): boolean {
-  return priorityCompare(a.priority, b.priority) < 0
+function startsBefore(a: QueueItem<unknown>, b: QueueItem<unknown>): boolean {
+  const result = priorityCompare(a.priority, b.priority)
+  return result === 0 ? a.callNumber < b.callNumber : result < 0
 }

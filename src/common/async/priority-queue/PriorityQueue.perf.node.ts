@@ -7,15 +7,15 @@ import { PriorityQueue } from './PriorityQueue'
 import type { PriorityQueueRunFunc } from './contracts'
 
 describe('PriorityQueue perf', () => {
-  // A run lasts a few steps of the counter, and calcPerformanceAsync awaits each measured function, so each measured
-  // function makes many runs
+  // The counter that measures the time has coarse steps, and calcPerformanceAsync awaits each measured function, which
+  // takes time too. So each measured function makes many calls of run
   const RUNS_COUNT = 100
   const PRIORITIES = [0, 1, 2, 3].map(order => priorityCreate(order))
 
-  it('runs together, one after another, with a signal, of promises, and behind a waiting task', async () => {
+  it('calls of run together, one after another, with a signal, with promises, and beside a waiting task', async () => {
     const queue = new PriorityQueue()
     const queueWithTask = new PriorityQueue()
-    // It never gets ready
+    // This task never gets ready, so it waits during the whole measurement
     queueWithTask.runTask(() => null, priorityCreate(-1))
     const { signal } = new AbortControllerFast()
     let runCount = 0
@@ -30,7 +30,10 @@ describe('PriorityQueue perf', () => {
       return Promise.resolve(runCount)
     }
 
-    /** The last run has the last priority, so it ends after all others */
+    /**
+     * Gives a measured function that adds RUNS_COUNT functions at once and awaits only the one that it adds last. This
+     * one has the largest of the four priorities, so it runs after all the others
+     */
     function createRunsTogether(
       target: PriorityQueue,
       runFunc: PriorityQueueRunFunc<number>,
@@ -67,9 +70,8 @@ describe('PriorityQueue perf', () => {
       '[test][PriorityQueue] measured the runs' +
         `\nresult:\n${inspect(result, { depth: null })}\n`,
     )
-    // Best cycles.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [88956 +/- 1821, 47320 +/- 2108, 120741 +/- 3196, 105674 +/- 1222, 89217 +/- 2397]
-    // Best gc.allocatedBytes.absoluteDiff, the mean of 3 processes +/- its 95% interval:
-    // [72408 +/- 0, 92200 +/- 0, 88408 +/- 0, 97208 +/- 0, 72408 +/- 0]
+    // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
+    // cycles.absoluteDiff: [77794 +/- 1217, 42675 +/- 1854, 109151 +/- 1621, 95331 +/- 2771, 78802 +/- 1549]
+    // gc.allocatedBytes.absoluteDiff: [69208 +/- 0, 89000 +/- 0, 85208 +/- 0, 94008 +/- 0, 69208 +/- 0]
   })
 })

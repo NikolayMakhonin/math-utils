@@ -98,6 +98,8 @@
     "./src/common/url/urlGet.*",
     "./src/common/number/floatAsInt.*",
     "./src/common/string/color/**/*",
-    "./src/common/async/priority-queue/**/*"
+    "./src/common/async/priority-queue/**/*",
+    "./src/common/time/clock-date/**/*",
+    "./src/node/test/size/**/*"
   ]
 }

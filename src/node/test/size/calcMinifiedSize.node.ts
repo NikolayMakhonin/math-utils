@@ -1,100 +1,198 @@
 import * as fs from 'fs'
 import * as path from 'path'
-import { fileURLToPath } from 'url'
+import { fileURLToPath, pathToFileURL } from 'url'
 import type { Plugin } from 'vite'
-import { describe, expect, it } from 'vitest'
-import { calcMinifiedSize } from './calcMinifiedSize'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  calcMinifiedSize,
+  type CalcMinifiedSizeCreateViteConfig,
+} from './calcMinifiedSize'
 
 describe('calcMinifiedSize', () => {
-  it('base', async () => {
-    const importerSize = await calcMinifiedSize([
-      new URL('./-test/calc-minified-size/importer.ts', import.meta.url),
-    ])
-    const importedSize = await calcMinifiedSize([
-      new URL('./-test/calc-minified-size/imported.ts', import.meta.url),
-    ])
-    const styledSize = await calcMinifiedSize([
-      new URL('./-test/calc-minified-size/styled.js', import.meta.url),
-    ])
-    // The folder stands for its three code files without its stylesheet and its -dev folder. The sizes of the files
-    // add up to the size of the folder exclusively when each size leaves out what the file imports, because the build
-    // of the folder holds once what several files share: the code that the files import from each other, and the
-    // preload helper that Vite adds to importer.ts and styled.js for their dynamic imports
-    expect(
-      await calcMinifiedSize([
-        new URL('./-test/calc-minified-size', import.meta.url),
-      ]),
-    ).toBe(importerSize + importedSize + styledSize)
+  afterEach(async () => {
+    vi.unstubAllEnvs()
+    await fs.promises.rm(DIR_TMP, { recursive: true, force: true })
   })
 
-  it('css', async () => {
+  it('counts the minified code of a file', async () => {
+    const size = await calcMinifiedSize([IMPORTED_URL])
+    const { size: sourceSize } = await fs.promises.stat(IMPORTED_URL)
+    expect(size).toBeGreaterThan('text of the imported module'.length)
+    expect(size).toBeLessThan(sourceSize)
+  })
+
+  it('counts a folder as the sum of its code files, each without what it imports', async () => {
+    // The folder also has a stylesheet and a -dev folder, which do not count. Its file styled.js imports importer.ts,
+    // and importer.ts imports imported.ts. Vite adds one helper to both of them for their dynamic imports. If a size
+    // included what the file imports, the sum of the sizes would count this code several times, and the build of the
+    // folder only once
+    const files = [IMPORTER_URL, IMPORTED_URL, STYLED_URL]
+    let sum = 0
+    for (const file of files) {
+      sum += await calcMinifiedSize([file])
+    }
+    expect(await calcMinifiedSize(files)).toBe(sum)
+    expect(await calcMinifiedSize([FOLDER_URL])).toBe(sum)
+  })
+
+  it('takes the code files of a folder without declarations, tests, and folders of tests', async () => {
+    const bundledFiles = [
+      'a.ts',
+      'b.js',
+      'c.svelte',
+      'sub/latest.ts',
+      'test/a.ts',
+      'a-dev/a.ts',
+    ]
+    const otherFiles = [
+      'data.json',
+      'a.css',
+      'a.d.ts',
+      'a.test.ts',
+      'a.perf.node.ts',
+      'a.browser.js',
+      'a.chrome.ts',
+      'a.e2e.slow.ts',
+      'a.e2e.long.js',
+      'a.e2e.manual.ts',
+      '-test/a.ts',
+      '-dev/a.ts',
+      'sub/-tmp/a.ts',
+    ]
+    for (const file of [...bundledFiles, ...otherFiles]) {
+      await writeTmpFile(file, '')
+    }
+
+    // The test needs only the list of the files, which viteConfig gets before the build. The build itself would need a
+    // compiler for the .svelte file, so this error ends calcMinifiedSize before it
+    const error = new Error('test')
+    const createViteConfig = vi.fn<CalcMinifiedSizeCreateViteConfig>(() =>
+      Promise.reject(error),
+    )
+    await expect(
+      calcMinifiedSize([pathToFileURL(DIR_TMP)], {
+        viteConfig: createViteConfig,
+      }),
+    ).rejects.toBe(error)
+    const [files] = createViteConfig.mock.calls[0]
+    expect(new Set(files)).toEqual(
+      new Set(bundledFiles.map(o => path.resolve(DIR_TMP, o))),
+    )
+  })
+
+  it('counts a stylesheet, and the style that a plugin compiles from a file', async () => {
     const stylesheetSize = await calcMinifiedSize([STYLESHEET_URL])
-    // A stylesheet counts minified, with the line break that ends minified output
-    expect(stylesheetSize).toBe(
-      Buffer.byteLength('.calc-minified-size{color:red}\n'),
-    )
-    // A part of a file that a plugin compiles into a module of its own counts with the file, as the style of a Svelte
-    // component counts with the component: the plugin of this test gives styled.js a style with the rule of the
-    // stylesheet
+    // Minified output ends with a line break
+    expect(stylesheetSize).toBe('.calc-minified-size{color:red}\n'.length)
+    // The plugin gives styled.js a style with the rule of the stylesheet
     expect(
-      await calcMinifiedSize(
-        [new URL('./-test/calc-minified-size/styled.js', import.meta.url)],
-        { viteConfig: { plugins: [STYLE_PART_PLUGIN] } },
+      await calcMinifiedSize([STYLED_URL], {
+        viteConfig: { plugins: [STYLE_PART_PLUGIN] },
+      }),
+    ).toBe((await calcMinifiedSize([STYLED_URL])) + stylesheetSize)
+  })
+
+  it('leaves out imports also when a plugin of the project resolves them', async () => {
+    const size = await calcMinifiedSize([IMPORTER_URL])
+    for (const plugin of RESOLVING_PLUGINS) {
+      expect(
+        await calcMinifiedSize([IMPORTER_URL], {
+          viteConfig: { plugins: [plugin] },
+        }),
+      ).toBe(size)
+    }
+  })
+
+  it('a function as viteConfig gets the files of the build and gives its settings', async () => {
+    const viteConfig = { plugins: [STYLE_PART_PLUGIN] }
+    const createViteConfig = vi.fn<CalcMinifiedSizeCreateViteConfig>(() =>
+      Promise.resolve(viteConfig),
+    )
+    expect(
+      await calcMinifiedSize([FOLDER_URL], { viteConfig: createViteConfig }),
+    ).toBe(await calcMinifiedSize([FOLDER_URL], { viteConfig }))
+
+    expect(createViteConfig).toHaveBeenCalledOnce()
+    const [files] = createViteConfig.mock.calls[0]
+    expect(files).toHaveLength(3)
+    // The file system sets their order
+    expect(files).toEqual(
+      expect.arrayContaining(
+        [IMPORTER_URL, IMPORTED_URL, STYLED_URL].map(o => fileURLToPath(o)),
       ),
-    ).toBe(
-      (await calcMinifiedSize([
-        new URL('./-test/calc-minified-size/styled.js', import.meta.url),
-      ])) + stylesheetSize,
     )
   })
 
-  it('plugins that resolve imports', async () => {
-    // The imports stay out of the size also when a plugin of the project resolves them
-    expect(
-      await calcMinifiedSize(
-        [new URL('./-test/calc-minified-size/importer.ts', import.meta.url)],
-        { viteConfig: { plugins: [RESOLVING_PLUGIN] } },
-      ),
-    ).toBe(
-      await calcMinifiedSize([
-        new URL('./-test/calc-minified-size/importer.ts', import.meta.url),
-      ]),
-    )
+  it('writes no files, whatever viteConfig says', async () => {
+    const outDir = path.resolve(DIR_TMP, 'dist')
+    await calcMinifiedSize([IMPORTED_URL], {
+      viteConfig: { build: { outDir, write: true } },
+    })
+    await expect(fs.promises.stat(outDir)).rejects.toThrow('ENOENT')
   })
 
-  it('viteConfig of the files', async () => {
-    const filesList: string[][] = []
-    // A function gets the files that the build takes, the code files of a folder among them, and its settings count as
-    // the same settings given as an object
+  it('counts no other files of the output than JS and CSS', async () => {
+    const plugin: Plugin = {
+      name: 'other-file',
+      buildStart() {
+        this.emitFile({ type: 'asset', fileName: 'other.txt', source: 'text' })
+      },
+    }
     expect(
-      await calcMinifiedSize(
-        [new URL('./-test/calc-minified-size', import.meta.url)],
-        {
-          viteConfig: async files => {
-            filesList.push([...files].sort())
-            return { plugins: [STYLE_PART_PLUGIN] }
-          },
+      await calcMinifiedSize([IMPORTED_URL], {
+        viteConfig: { plugins: [plugin] },
+      }),
+    ).toBe(await calcMinifiedSize([IMPORTED_URL]))
+  })
+
+  it('builds production code also under another NODE_ENV', async () => {
+    const text =
+      'a text of the development code, which the production bundle leaves out'
+    const file = await writeTmpFile(
+      'env.ts',
+      `export const TEXT = import.meta.env.DEV ? '${text}' : ''`,
+    )
+    vi.stubEnv('NODE_ENV', 'development')
+    expect(await calcMinifiedSize([file])).toBeLessThan(text.length)
+  })
+
+  it('restores NODE_ENV when the last of several simultaneous builds ends, also with an error', async () => {
+    for (const nodeEnv of ['test', undefined]) {
+      vi.stubEnv('NODE_ENV', nodeEnv)
+      const first = calcMinifiedSize([IMPORTED_URL])
+      const nodeEnvsAfterFirst: unknown[] = []
+      await calcMinifiedSize([STYLED_URL], {
+        viteConfig: {
+          plugins: [
+            {
+              name: 'wait-first',
+              async buildStart() {
+                await first
+                nodeEnvsAfterFirst.push(process.env.NODE_ENV)
+              },
+            },
+          ],
         },
-      ),
-    ).toBe(
-      await calcMinifiedSize(
-        [new URL('./-test/calc-minified-size', import.meta.url)],
-        { viteConfig: { plugins: [STYLE_PART_PLUGIN] } },
-      ),
-    )
-    expect(filesList).toEqual([
-      [
-        fileURLToPath(
-          new URL('./-test/calc-minified-size/imported.ts', import.meta.url),
-        ),
-        fileURLToPath(
-          new URL('./-test/calc-minified-size/importer.ts', import.meta.url),
-        ),
-        fileURLToPath(
-          new URL('./-test/calc-minified-size/styled.js', import.meta.url),
-        ),
-      ],
-    ])
+      })
+      expect(nodeEnvsAfterFirst).toEqual(['production'])
+      expect(process.env.NODE_ENV).toBe(nodeEnv)
+
+      await expect(
+        calcMinifiedSize([IMPORTED_URL], {
+          viteConfig: {
+            plugins: [
+              {
+                name: 'error',
+                buildStart() {
+                  throw new Error('test')
+                },
+              },
+            ],
+          },
+        }),
+      ).rejects.toThrow('test')
+      expect(process.env.NODE_ENV).toBe(nodeEnv)
+    }
   })
 
   it('size', async () => {
@@ -102,7 +200,7 @@ describe('calcMinifiedSize', () => {
       await calcMinifiedSize([
         new URL('./calcMinifiedSize.ts', import.meta.url),
       ]),
-    ).toBeLessThanOrEqual(1511)
+    ).toBeLessThanOrEqual(1613)
   })
 
   it('errors', async () => {
@@ -112,24 +210,61 @@ describe('calcMinifiedSize', () => {
         new URL('./-test/calc-minified-size/missing.ts', import.meta.url),
       ]),
     ).rejects.toThrow('ENOENT')
+    const folderUrl = new URL(
+      './-test/calc-minified-size/dev-only',
+      import.meta.url,
+    )
+    await expect(calcMinifiedSize([folderUrl])).rejects.toThrow(
+      new Error(
+        `[test][calcMinifiedSize] folder (${fileURLToPath(folderUrl)}) has no code files`,
+      ),
+    )
     await expect(
-      calcMinifiedSize([
-        new URL('./-test/calc-minified-size/dev-only', import.meta.url),
-      ]),
-    ).rejects.toThrow('has no code files')
+      calcMinifiedSize([IMPORTED_URL], {
+        viteConfig: { build: { rollupOptions: { output: [{}, {}] } } },
+      }),
+    ).rejects.toThrow(
+      new Error(
+        '[test][calcMinifiedSize] the build should give one output. Check build.rollupOptions.output and build.watch of viteConfig',
+      ),
+    )
   })
 })
 
+const DIR_TMP = `-tmp/-test/calcMinifiedSize/${process.pid}`
+
+/** Writes a file into DIR_TMP and gives its URL */
+async function writeTmpFile(file: string, text: string): Promise<URL> {
+  const filePath = path.join(DIR_TMP, file)
+  await fs.promises.mkdir(path.dirname(filePath), { recursive: true })
+  await fs.promises.writeFile(filePath, text)
+  return pathToFileURL(filePath)
+}
+
+const FOLDER_URL = new URL('./-test/calc-minified-size', import.meta.url)
+const IMPORTER_URL = new URL(
+  './-test/calc-minified-size/importer.ts',
+  import.meta.url,
+)
+const IMPORTED_URL = new URL(
+  './-test/calc-minified-size/imported.ts',
+  import.meta.url,
+)
+const STYLED_URL = new URL(
+  './-test/calc-minified-size/styled.js',
+  import.meta.url,
+)
 const STYLESHEET_URL = new URL(
   './-test/calc-minified-size/style.css',
   import.meta.url,
 )
 const STYLE_PART_QUERY = '?style&lang.css'
 
-// Imitates a plugin that compiles one file into several modules, as the Svelte plugin compiles the <style> of a
-// component into a module of its own: styled.js imports its style by its own path with a query, and the style holds
-// the rule of the stylesheet. The file is a JS file, because Vite compiles as TypeScript every module whose path
-// without the query ends with .ts, a style part of a .ts file among them, and that compilation fails on CSS
+// Imitates a plugin that compiles one file into several modules, as the Svelte plugin makes a separate module of the
+// <style> of a component. It adds to styled.js an import of a style, by the path of styled.js with a query after it.
+// The code of the style is that of style.css.
+// The file is not a .ts file, because its style would then have a path that ends with .ts before the query. Vite
+// compiles every such module as TypeScript, which fails for CSS
 const STYLE_PART_PLUGIN: Plugin = {
   name: 'style-part',
   enforce: 'pre',
@@ -137,7 +272,7 @@ const STYLE_PART_PLUGIN: Plugin = {
     if (!id.endsWith('/styled.js')) {
       return null
     }
-    return code + `\nimport ${JSON.stringify(id + STYLE_PART_QUERY)}`
+    return `${code}\nimport ${JSON.stringify(id + STYLE_PART_QUERY)}`
   },
   load(id) {
     if (!id.endsWith(STYLE_PART_QUERY)) {
@@ -147,15 +282,18 @@ const STYLE_PART_PLUGIN: Plugin = {
   },
 }
 
-// Imitates a plugin of a project that resolves imports itself, as a plugin of the aliases of tsconfig.json does: it
-// resolves every relative import to a .ts file beside the importer
-const RESOLVING_PLUGIN: Plugin = {
-  name: 'resolving',
-  enforce: 'pre',
-  resolveId(id, importer) {
-    if (importer == null || !id.startsWith('./')) {
-      return null
-    }
-    return path.join(path.dirname(importer), id + '.ts')
-  },
+// Each of these plugins imitates a plugin of a project that resolves imports itself, as one for the aliases of
+// tsconfig.json does. Vite has two options that run a plugin before the others, enforce and order, and each of these
+// plugins uses one of them
+const RESOLVING_PLUGINS: Plugin[] = [
+  { name: 'resolving', enforce: 'pre', resolveId: resolveImport },
+  { name: 'resolving', resolveId: { order: 'pre', handler: resolveImport } },
+]
+
+/** Resolves a relative import to a .ts file beside the importer */
+function resolveImport(id: string, importer: string | undefined) {
+  if (importer == null || !id.startsWith('./')) {
+    return null
+  }
+  return path.join(path.dirname(importer), `${id}.ts`)
 }

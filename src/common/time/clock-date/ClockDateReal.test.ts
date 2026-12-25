@@ -4,7 +4,7 @@ import { DATE_JUMP_MINIMUM, ClockDateReal } from './ClockDateReal'
 
 describe('ClockDateReal', () => {
   let dateDevice = 0
-  let clockTimeMock: ClockTimeMock = null!
+  let clockTimeMock: ClockTimeMock
 
   beforeEach(() => {
     dateDevice = 1_700_000_000_000
@@ -33,34 +33,87 @@ describe('ClockDateReal', () => {
     expect(clockDateReal.dateMinimum).toBe(dateMinimum)
   }
 
-  it('base', () => {
+  it('follows Date.now() until the first update, then the elapsed time', () => {
     const clockDateReal = new ClockDateReal({ clockTime: clockTimeMock })
-    // Before the first update, value() follows Date.now()
     test(clockDateReal, dateDevice, null, null)
-    clockDateReal.updateOffset(500, null)
-    test(clockDateReal, dateDevice + 500, 500, null)
-    // The date advances with real time
+    dateDevice -= 5000
+    test(clockDateReal, dateDevice, null, null)
+    clockDateReal.updateOffset(500, dateDevice)
+    test(clockDateReal, dateDevice + 500, 500, dateDevice)
     wait(1000)
-    test(clockDateReal, dateDevice + 500, 500, null)
-    // The date is never below dateMinimum
-    clockDateReal.updateOffset(0, dateDevice + 2000)
-    test(clockDateReal, dateDevice + 2000, 2000, dateDevice + 2000)
-    // A range that holds the date keeps it
-    clockDateReal.updateDate([dateDevice + 1000, dateDevice + 3000])
-    test(clockDateReal, dateDevice + 2000, 2000, dateDevice + 1000)
-    // A range that misses the date moves it to the middle of the range
-    clockDateReal.updateDate([dateDevice + 5000, dateDevice + 6000])
-    test(clockDateReal, dateDevice + 5500, 5500, dateDevice + 5000)
+    test(clockDateReal, dateDevice + 500, 500, dateDevice)
   })
 
-  it('jumps of Date.now()', () => {
+  it('counts the elapsed time by performance.now() without the option clockTime', () => {
+    let time = 1000
+    vi.spyOn(performance, 'now').mockImplementation(() => time)
+    const clockDateReal = new ClockDateReal()
+    clockDateReal.updateOffset(0, null)
+    // Date.now() stands still
+    time += 100
+    test(clockDateReal, dateDevice + 100, 100, null)
+  })
+
+  it('updateOffset sets value() no lower than dateMinimum', () => {
+    /** Minimum and expected are given as differences from Date.now() */
+    function testOffset(
+      offset: number,
+      minimum: number | null,
+      expected: number,
+    ) {
+      const clockDateReal = new ClockDateReal({ clockTime: clockTimeMock })
+      const dateMinimum = minimum == null ? null : dateDevice + minimum
+      clockDateReal.updateOffset(offset, dateMinimum)
+      test(clockDateReal, dateDevice + expected, expected, dateMinimum)
+    }
+
+    testOffset(500, null, 500)
+    testOffset(-500, null, -500)
+    testOffset(500, 499, 500)
+    testOffset(500, 500, 500)
+    testOffset(500, 501, 501)
+  })
+
+  it('updateDate keeps value() if it lies inside the range, and otherwise sets it to the middle of the range', () => {
+    /**
+     * All numbers are given as differences from Date.now(). An offset of null stands for a clock that has had no update
+     * yet
+     */
+    function testRange(
+      offset: number | null,
+      from: number,
+      to: number,
+      expected: number,
+    ) {
+      const clockDateReal = new ClockDateReal({ clockTime: clockTimeMock })
+      if (offset != null) {
+        clockDateReal.updateOffset(offset, null)
+      }
+      clockDateReal.updateDate([dateDevice + from, dateDevice + to])
+      test(clockDateReal, dateDevice + expected, expected, dateDevice + from)
+    }
+
+    testRange(2000, 1000, 5000, 2000)
+    // Both ends belong to the range
+    testRange(1000, 1000, 5000, 1000)
+    testRange(5000, 1000, 5000, 5000)
+    testRange(1000, 1000, 1000, 1000)
+    testRange(999, 1000, 5000, 3000)
+    testRange(5001, 1000, 5000, 3000)
+    testRange(null, -1000, 5000, 0)
+    testRange(null, 1000, 5000, 3000)
+  })
+
+  it('value() follows Date.now() only when it jumps ahead by more than DATE_JUMP_MINIMUM', () => {
     const clockDateReal = new ClockDateReal({ clockTime: clockTimeMock })
+    // At the update, clockTimeMock shows 10,000 and not 0
+    wait(10_000)
     clockDateReal.updateOffset(0, dateDevice)
     const date = dateDevice
-    // A jump up to DATE_JUMP_MINIMUM leaves the date
+    // A jump of DATE_JUMP_MINIMUM does not change value() yet
     dateDevice += DATE_JUMP_MINIMUM
     test(clockDateReal, date, date - dateDevice, date)
-    // A larger forward jump, a sleep or a device clock set forward, moves the date forward
+    // A larger jump, such as after a sleep, moves value() by the whole jump
     dateDevice += DATE_JUMP_MINIMUM + 1
     test(
       clockDateReal,
@@ -68,7 +121,7 @@ describe('ClockDateReal', () => {
       date + DATE_JUMP_MINIMUM + 1 - dateDevice,
       date,
     )
-    // A backward change of Date.now() leaves the date
+    // Setting the device clock back does not change value()
     dateDevice -= 60 * 60 * 1000
     test(
       clockDateReal,
@@ -76,9 +129,13 @@ describe('ClockDateReal', () => {
       date + DATE_JUMP_MINIMUM + 1 - dateDevice,
       date,
     )
+    // A jump right after an update, before any call of value(), counts too
+    clockDateReal.updateOffset(0, null)
+    dateDevice += DATE_JUMP_MINIMUM + 1
+    test(clockDateReal, dateDevice, 0, null)
   })
 
-  it('whole milliseconds', () => {
+  it('value() and dateMinimum are rounded down to whole milliseconds', () => {
     const clockDateReal = new ClockDateReal({ clockTime: clockTimeMock })
     clockDateReal.updateOffset(0, dateDevice)
     const date = dateDevice
@@ -90,43 +147,59 @@ describe('ClockDateReal', () => {
     test(clockDateReal, dateDevice + 5000, 5000, dateDevice + 5000)
   })
 
-  it('valueUnique', () => {
+  it('valueUnique grows with every call, and restarts after an update more than 10 minutes back', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const clockDateReal = new ClockDateReal({ clockTime: clockTimeMock })
-    clockDateReal.updateOffset(0, null)
-    // Each value is greater than value() and than the previous value
     expect(clockDateReal.valueUnique()).toBe(dateDevice + 1)
     expect(clockDateReal.valueUnique()).toBe(dateDevice + 2)
-    // The values of valueUnique() do not lift value()
+    // The calls of valueUnique() do not change value()
     expect(clockDateReal.value()).toBe(dateDevice)
-    // An update that moves value() back by up to 10 minutes keeps the values increasing
-    clockDateReal.updateDate([
-      dateDevice - 5 * 60 * 1000,
-      dateDevice - 5 * 60 * 1000 + 1000,
-    ])
+
+    // This update puts value() 5 minutes below the last result of valueUnique()
+    clockDateReal.updateOffset(2 - 5 * 60 * 1000, null)
     expect(clockDateReal.valueUnique()).toBe(dateDevice + 3)
-    // After an update that moves value() further back, the values restart from value() with a warning
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    clockDateReal.updateDate([
-      dateDevice - 60 * 60 * 1000,
-      dateDevice - 60 * 60 * 1000 + 1000,
+    // This one puts it exactly 10 minutes below
+    const offset = 3 - 10 * 60 * 1000
+    clockDateReal.updateOffset(offset, null)
+    expect(clockDateReal.valueUnique()).toBe(dateDevice + 4)
+    expect(warn).not.toHaveBeenCalled()
+
+    // The last result has grown by 1 ms, so with the same offset value() is 10 minutes and 1 ms below it
+    clockDateReal.updateOffset(offset, null)
+    expect(clockDateReal.valueUnique()).toBe(dateDevice + offset + 1)
+    expect(warn.mock.calls).toEqual([
+      [
+        '[ClockDateReal][setValue] value() moved back below the last valueUnique() by 600001 ms',
+      ],
     ])
-    expect(warn).toHaveBeenCalledOnce()
-    expect(clockDateReal.valueUnique()).toBe(clockDateReal.value() + 1)
   })
 
   it('errors', () => {
     const clockDateReal = new ClockDateReal({ clockTime: clockTimeMock })
-    expect(() => clockDateReal.updateOffset(NaN, null)).toThrow(
-      /offset \(NaN\) should be a finite number/,
-    )
-    expect(() => clockDateReal.updateOffset(0, Infinity)).toThrow(
-      /dateMinimum \(Infinity\) should be a finite number or null/,
-    )
-    expect(() => clockDateReal.updateDate([NaN, 0])).toThrow(
-      /range \(\[NaN, 0\]\) should hold two finite numbers with from <= to/,
-    )
-    expect(() => clockDateReal.updateDate([2, 1])).toThrow(
-      /range \(\[2, 1\]\) should hold two finite numbers with from <= to/,
-    )
+
+    function testError(update: () => void, message: string) {
+      expect(update).toThrow(new Error(`[ClockDateReal]${message}`))
+    }
+
+    for (const value of [NaN, Infinity, -Infinity]) {
+      testError(() => {
+        clockDateReal.updateOffset(value, null)
+      }, `[updateOffset] offset (${value}) should be a finite number`)
+      testError(() => {
+        clockDateReal.updateOffset(0, value)
+      }, `[updateOffset] dateMinimum (${value}) should be a finite number or null`)
+    }
+    for (const [from, to] of [
+      [NaN, 0],
+      [0, NaN],
+      [-Infinity, 0],
+      [0, Infinity],
+      [2, 1],
+    ]) {
+      testError(() => {
+        clockDateReal.updateDate([from, to])
+      }, `[updateDate] range ([${from}, ${to}]) should hold two finite numbers with from <= to`)
+    }
+    test(clockDateReal, dateDevice, null, null)
   })
 })

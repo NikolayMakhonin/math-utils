@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'fs'
 import * as path from 'path'
 import { walkPaths } from './walkPaths'
+import { Pool } from 'src/common/async/pool/Pool'
 import { createMatchPath } from 'src/node/fs/glob/createMatchPath'
 
 const DIR_TMP = '-tmp/-test/walkPaths/' + process.pid
@@ -77,6 +78,29 @@ describe('walkPaths', () => {
       countFiles: 1,
       countDirs: 3,
     })
+  })
+
+  it('handles the files of the folders that it has read before it reads more folders', async () => {
+    for (const dir of ['a', 'b', 'c']) {
+      await fs.promises.mkdir(path.join(DIR_TMP, dir))
+      await fs.promises.writeFile(path.join(DIR_TMP, dir, 'file.txt'), '')
+    }
+    const readdir = vi.spyOn(fs.promises, 'readdir')
+    const foldersReadCounts: number[] = []
+    await walkPaths({
+      paths: [DIR_TMP],
+      pool: new Pool(1),
+      handlePath: ({ stat }) => {
+        if (stat.isFile) {
+          foldersReadCounts.push(readdir.mock.calls.length)
+        }
+        return true
+      },
+    })
+    // Each number tells how many folders the walk had read when it handled a file. It handles the files of a and b
+    // before it reads c. It reads b before it handles the file of a, because the pool chooses its next operation while
+    // it still reads a, and only the reads of b and c wait at that moment
+    expect(foldersReadCounts).toEqual([3, 3, 4])
   })
 
   it('a handleLog that rejects rejects the walk', async () => {

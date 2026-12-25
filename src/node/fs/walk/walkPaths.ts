@@ -381,7 +381,12 @@ function _walkPaths(options: WalkPathPrivate): Promise<WalkPathStat> {
               .readdir(resolvedItemPath, { withFileTypes: true })
               .catch(_handleError),
           count: 1,
-          priority,
+          // The pool starts the smallest priority first, and all other operations
+          // of this level have 1, 2, or 3 in place of this 4. So the pool takes
+          // the read of a folder only when none of them waits. This way the walk
+          // handles the items that it has found before it finds more of them, and
+          // fewer operations wait in the pool
+          priority: priorityCreate(4, priority),
           abortSignal: abortSignalCombined,
         })
 
