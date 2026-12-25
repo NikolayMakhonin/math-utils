@@ -1,8 +1,6 @@
-import crypto from 'node:crypto'
+import { createHash } from 'crypto'
 
-export function sha256Node(data: string | Uint8Array | null | undefined) {
-  if (data == null) {
-    return null
-  }
-  return crypto.createHash('sha256').update(data).digest('hex')
+/** Calculates the hash by the module crypto of Node.js, so that the tests can compare the hash of sha256 with it */
+export function sha256Node(content: string | Uint8Array): string {
+  return createHash('sha256').update(content).digest('hex')
 }

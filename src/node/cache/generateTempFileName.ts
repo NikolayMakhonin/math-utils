@@ -1,5 +1,9 @@
-import { clockDateReal } from 'src/common/time/clock-date'
+import { randomUUID } from 'crypto'
 
+/**
+ * Gives the name of a new temporary file. Every call gives another name, also in other processes, so several processes
+ * can write their temporary files into one folder
+ */
 export function generateTempFileName(): string {
-  return `${clockDateReal.value().toString(36)}${Math.random().toString(36).substring(2)}.tmp`
+  return `${randomUUID()}.tmp`
 }

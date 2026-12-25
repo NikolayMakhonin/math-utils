@@ -33,7 +33,7 @@ const FILES = [
   'src/common/debug/stack-trace/fixStackTrace.*',
   'src/common/async/abort/abortSignalToPromise.*',
   'src/node/fs/glob/globGitIgnoreToPicomatch.*',
-  'src/common/crypto/toHex.*',
+  'src/common/crypto/**',
   'src/common/async/promise/rejectAsResolve.*',
   'src/common/types/common.*',
   'src/common/random/createUniquePseudoRandom.*',
@@ -84,6 +84,10 @@ const FILES = [
   'src/common/async/priority-queue/**',
   'src/common/time/clock-date/**',
   'src/node/test/size/**/*.ts',
+  'src/common/time/clock/**',
+  'src/common/cache/getJsonKey.*',
+  'src/common/cache/getHashKey.*',
+  'src/node/cache/generateTempFileName.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

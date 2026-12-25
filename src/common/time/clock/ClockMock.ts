@@ -2,13 +2,11 @@ import { ClockDateMock } from '../clock-date'
 import { ClockTimeMock } from '../clock-time'
 import type { IClock } from './contracts'
 
-/** A ClockDateMock and a ClockTimeMock, where the date advances together with the time */
+/**
+ * The clocks for tests. Both stand still until a test moves `time`, which moves `date` forward by the same amount.
+ * date.setValue() sets the date alone
+ */
 export class ClockMock implements IClock {
-  readonly date: ClockDateMock
-  readonly time: ClockTimeMock
-
-  constructor() {
-    this.time = new ClockTimeMock()
-    this.date = new ClockDateMock({ clockTime: this.time })
-  }
+  readonly time = new ClockTimeMock()
+  readonly date = new ClockDateMock({ clockTime: this.time })
 }

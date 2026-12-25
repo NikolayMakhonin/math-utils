@@ -50,7 +50,7 @@
     "./src/common/debug/stack-trace/fixStackTrace.*",
     "./src/common/async/abort/abortSignalToPromise.*",
     "./src/node/fs/glob/globGitIgnoreToPicomatch.*",
-    "./src/common/crypto/toHex.*",
+    "./src/common/crypto/**/*",
     "./src/common/async/promise/rejectAsResolve.*",
     "./src/common/types/common.*",
     "./src/common/random/createUniquePseudoRandom.*",
@@ -100,6 +100,10 @@
     "./src/common/string/color/**/*",
     "./src/common/async/priority-queue/**/*",
     "./src/common/time/clock-date/**/*",
-    "./src/node/test/size/**/*"
+    "./src/node/test/size/**/*",
+    "./src/common/time/clock/**/*",
+    "./src/common/cache/getJsonKey.*",
+    "./src/common/cache/getHashKey.*",
+    "./src/node/cache/generateTempFileName.*"
   ]
 }
