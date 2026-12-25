@@ -80,6 +80,8 @@ const FILES = [
   'src/common/async/lazy.*',
   'src/common/url/urlGet.*',
   'src/common/number/floatAsInt.*',
+  'src/common/string/color/**',
+  'src/common/async/priority-queue/**',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [
@@ -305,9 +307,10 @@ export default FILES.length === 0
         },
       },
       {
-        files: FILES.map(o => [o, '**/*.perf.*.ts']),
+        files: FILES.map(o => [o, '**/*.{perf,variants,stress}.*.ts']),
         rules: {
-          // A perf test measures and logs by design
+          // A perf test measures and logs by design. A random test checks in the function that createTestVariants gets,
+          // and the rule does not follow the calls as deep as that
           'sonarjs/assertions-in-tests': 'off',
         },
       },

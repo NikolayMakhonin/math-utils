@@ -8,10 +8,10 @@
  * - action-N - Nth action (0-indexed), where N is the action id
  *
  * Actions:
- * - Actions - generated action list with all parameters
+ * - Actions - generated action list with all parameters; those with the same addTime are added in this order
  * - added - action added to queue after addTime delay
- * - started sync - synchronous action started execution
- * - started async - asynchronous action started execution
+ * - started - function of the action started
+ * - ended - promise of the action settled
  *
  * Parameters:
  * - id - action identifier
@@ -19,25 +19,30 @@
  * - addTime - time offset when action is added to queue
  * - readyToRunTime - time offset from addTime when task becomes ready to run, null for immediate
  * - abortTime - time offset from addTime when abort fires, null for no abort
- * - duration - execution duration
- * - throwError - whether the action throws TestError
- * - time - mock time when action started
+ * - duration - execution duration, 0 for a synchronous function
+ * - throwError - whether the function throws TEST_ERROR at its end
+ * - time - mock time from the start of the test
+ * - result - action id, or message of the error, TEST_ERROR or TEST_ABORT with the action id
  *
  * Example trace:
  * [test] Actions: [{id: 0, priority: 1, addTime: 0, ...}, {id: 1, priority: null, addTime: 2, ...}]
- * [test][action-0] added; priority: 1; addTime: 0
- * [test][action-0] started sync; time: 0
- * [test][action-1] added; priority: null; addTime: 2
- * [test][action-1] started async; time: 2; duration: 3
+ * [test][action-0] added; time: 0
+ * [test][action-0] started; time: 0
+ * [test][action-0] ended; time: 0; result: 0
+ * [test][action-1] added; time: 2
+ * [test][action-1] started; time: 2
+ * [test][action-1] ended; time: 5; result: TEST_ABORT: 1
  */
 import { describe, it, assert } from 'vitest'
 import { PriorityQueue } from './PriorityQueue'
-import { priorityCreate } from 'src/common/async/priority/Priority'
+import {
+  type Priority,
+  priorityCompare,
+  priorityCreate,
+} from 'src/common/async/priority/Priority'
 import { createTestVariants } from '@flemist/test-variants'
 import {
-  type IAbortControllerFast,
   AbortControllerFast,
-  AbortError,
   type IAbortSignalFast,
 } from '@flemist/abort-controller-fast'
 import { ClockMock } from 'src/common/time/clock'
@@ -52,9 +57,9 @@ import {
 } from 'src/common/random'
 import { formatAny, type FormatAnyOptions } from 'src/common/string'
 import { deepEqualJsonLike } from 'src/common/object'
-import type { PriorityQueueRunFunc } from './contracts'
+import type { PromiseOrValue } from 'src/common/types/common'
 
-function formatObject(obj: any, options?: null | FormatAnyOptions): string {
+function formatObject(obj: unknown, options?: null | FormatAnyOptions): string {
   return formatAny(obj, {
     maxDepth: 10,
     maxItems: 50,
@@ -100,48 +105,26 @@ type Action = {
   id: number
   priority: number | null
   addTime: number
-  /** from addTime */
+  /** Counts from addTime, as abortTime does */
   readyToRunTime: number | null
-  /** from addTime */
   abortTime: number | null
   duration: number
   throwError: boolean
 }
 
 function generateContext(options: GenerateContextOptions): TestContext {
-  let hasError = false
-  let firstError: any = null
-  function onError(error: any) {
-    if (hasError) {
-      return
-    }
-    hasError = true
-    firstError = error
-  }
-
-  const priorityQueue = new PriorityQueue()
   const clock = new ClockMock()
-  const orderActual: number[] = []
   const actions = generateActions(options)
-  const orderExpected = calculateOrder(actions)
-
   return {
     log: options.log,
-    throwIfError() {
-      if (hasError) {
-        throw firstError
-      }
-    },
-    onError,
-    priorityQueue,
+    queue: new PriorityQueue(),
     clock,
+    timeOrigin: clock.time.value(),
     actions,
-    orderActual,
-    orderExpected,
+    actual: { starts: [], ends: [] },
+    expected: calcExpectedEvents(actions),
   }
 }
-
-class TestError extends Error {}
 
 function generateActions(options: GenerateContextOptions): Action[] {
   const { rnd, args, log } = options
@@ -190,497 +173,166 @@ function randomIntWithNull(rnd: Random, max: number | null): number | null {
   return randomInt(rnd, 0, max + 1)
 }
 
-// Simulation phases within the same time tick.
-// PHASE_EARLY: completions, aborts, adds, non-zero readyToRunTime.
-// PHASE_LATE: readyToRunTime === 0 (synchronous readyToRun takes effect after pickAndRun).
-const PHASE_EARLY = 0
-const PHASE_LATE = 1
-
-const EVENT_COMPLETE = 0
-const EVENT_ABORT = 1
-const EVENT_READY = 2
-const EVENT_ADD = 3
-
-type SimEvent = {
-  time: number
-  phase: number
-  actionIndex: number
-  type: number
+/** What the queue did, or what it should do. The times count from the start of the test */
+type Events = {
+  /** The starts of the functions, in their order */
+  starts: { id: number; time: number }[]
+  /** The end of each action, at the index of its id. The result is the id, or the message of the error */
+  ends: { time: number; result: number | string }[]
 }
 
-// region Order Calculation (Generated by AI)
+/** An action as the queue gets it. It can start from timeReady on, unless timeAbort has come by then */
+type Call = {
+  action: Action
+  priority: Priority
+  timeReady: number
+  timeAbort: number
+}
+
+function createCall(action: Action, index: number): Call {
+  const { addTime, readyToRunTime, abortTime } = action
+  return {
+    action,
+    // The queue adds the number of the call as the last part
+    priority: priorityCreate(index + 1, priorityCreate(action.priority)),
+    // A timer of 0 ms runs after the queue has taken an action at that time, so it counts as half a millisecond later
+    timeReady: addTime + (readyToRunTime === 0 ? 0.5 : (readyToRunTime ?? 0)),
+    timeAbort: abortTime == null ? Infinity : addTime + abortTime,
+  }
+}
+
+function compareAddTime(a: Action, b: Action): number {
+  return a.addTime > b.addTime ? 1 : a.addTime < b.addTime ? -1 : 0
+}
+
+/** The call whose turn comes next in a queue that is free from timeFree on */
+function getNextCall(waiting: Set<Call>, timeFree: number): Call {
+  // eslint-disable-next-line sonarjs/reduce-initial-value -- calcExpectedEvents stops once waiting is empty
+  return [...waiting].reduce((a, b) => {
+    const timeA = Math.max(timeFree, a.timeReady)
+    const timeB = Math.max(timeFree, b.timeReady)
+    const isFirst =
+      timeA === timeB
+        ? priorityCompare(a.priority, b.priority) < 0
+        : timeA < timeB
+    return isFirst ? a : b
+  })
+}
 
 /**
- * Reference implementation of PriorityQueue execution order.
- * Simulates the queue's event-driven scheduling to predict which actions
- * run and in what order.
+ * What the queue should do with the actions. Whenever it is free, it starts the action that can start first, and among
+ * those that can start at the same moment the one with the lowest priority
  */
-function calculateOrder(actions: Action[]): number[] {
-  const actionsLen = actions.length
-  const order: number[] = []
-  let busy = false
-  let nextOrder = 1
-
-  // Mirrors Priority.branch: [insertionOrder, priority] or [insertionOrder] when priority is null
-  const branches: (number[] | null)[] = new Array(actionsLen).fill(null)
-  const isReady = new Uint8Array(actionsLen)
-  const isActive = new Uint8Array(actionsLen)
-
-  const events = buildEvents(actions)
-  events.sort(compareEvents)
-
-  let eventIndex = 0
-  while (eventIndex < events.length) {
-    const time = events[eventIndex].time
-
-    while (
-      eventIndex < events.length &&
-      events[eventIndex].time === time &&
-      events[eventIndex].phase === PHASE_EARLY
-    ) {
-      const event = events[eventIndex++]
-      const actionIndex = event.actionIndex
-      switch (event.type) {
-        case EVENT_COMPLETE:
-          busy = false
-          break
-        case EVENT_ABORT:
-          isActive[actionIndex] = 0
-          break
-        case EVENT_READY:
-          if (isActive[actionIndex]) {
-            isReady[actionIndex] = 1
-          }
-          break
-        case EVENT_ADD: {
-          const action = actions[actionIndex]
-          const insertionOrder = nextOrder++
-          if (action.abortTime === 0) {
-            break
-          }
-          branches[actionIndex] =
-            action.priority != null
-              ? [insertionOrder, action.priority]
-              : [insertionOrder]
-          isReady[actionIndex] = action.readyToRunTime == null ? 1 : 0
-          isActive[actionIndex] = 1
-          break
-        }
-      }
+function calcExpectedEvents(actions: Action[]): Events {
+  const events: Events = { starts: [], ends: [] }
+  const waiting = new Set([...actions].sort(compareAddTime).map(createCall))
+  let timeFree = 0
+  while (waiting.size > 0) {
+    const call = getNextCall(waiting, timeFree)
+    waiting.delete(call)
+    const { id, duration, throwError } = call.action
+    const timeTurn = Math.max(timeFree, call.timeReady)
+    const timeStart = Math.floor(timeTurn)
+    // An abort before the turn of an action ends it too
+    const timeEnd = Math.min(timeStart + duration, call.timeAbort)
+    const result = throwError ? `TEST_ERROR: ${id}` : id
+    events.ends[id] = {
+      time: timeEnd,
+      result: timeEnd === call.timeAbort ? `TEST_ABORT: ${id}` : result,
     }
-
-    pickAndRun(time)
-
-    while (eventIndex < events.length && events[eventIndex].time === time) {
-      const event = events[eventIndex++]
-      if (isActive[event.actionIndex]) {
-        isReady[event.actionIndex] = 1
-      }
-    }
-
-    pickAndRun(time)
-  }
-
-  return order
-
-  function pickAndRun(time: number): void {
-    while (!busy) {
-      let best = -1
-      for (let i = 0; i < actionsLen; i++) {
-        if (!isActive[i] || !isReady[i]) {
-          continue
-        }
-        if (best === -1 || branchLessThan(branches[i]!, branches[best]!)) {
-          best = i
-        }
-      }
-      if (best === -1) {
-        break
-      }
-
-      isActive[best] = 0
-      order.push(actions[best].id)
-
-      const action = actions[best]
-      if (action.duration > 0) {
-        let completeTime = time + action.duration
-        if (action.abortTime != null) {
-          const abortFireTime = action.addTime + action.abortTime
-          if (abortFireTime > time && abortFireTime <= completeTime) {
-            completeTime = abortFireTime
-          }
-        }
-        busy = true
-        insertEvent(events, eventIndex, {
-          time: completeTime,
-          phase: PHASE_EARLY,
-          actionIndex: best,
-          type: EVENT_COMPLETE,
-        })
-      }
-    }
-  }
-}
-
-/** Mirrors priorityCompare: compares from highest level to lowest level */
-function branchLessThan(a: number[], b: number[]): boolean {
-  const lenA = a.length
-  const lenB = b.length
-  const len = lenA > lenB ? lenA : lenB
-  for (let i = 0; i < len; i++) {
-    const valueA = i >= lenA ? 0 : a[lenA - 1 - i]
-    const valueB = i >= lenB ? 0 : b[lenB - 1 - i]
-    if (valueA !== valueB) {
-      return valueA < valueB
-    }
-  }
-  return false
-}
-
-function buildEvents(actions: Action[]): SimEvent[] {
-  const events: SimEvent[] = []
-  for (let i = 0, len = actions.length; i < len; i++) {
-    const action = actions[i]
-
-    events.push({
-      time: action.addTime,
-      phase: PHASE_EARLY,
-      actionIndex: i,
-      type: EVENT_ADD,
-    })
-
-    if (action.abortTime != null && action.abortTime !== 0) {
-      events.push({
-        time: action.addTime + action.abortTime,
-        phase: PHASE_EARLY,
-        actionIndex: i,
-        type: EVENT_ABORT,
-      })
-    }
-
-    if (action.readyToRunTime != null) {
-      events.push({
-        time: action.addTime + action.readyToRunTime,
-        phase: action.readyToRunTime === 0 ? PHASE_LATE : PHASE_EARLY,
-        actionIndex: i,
-        type: EVENT_READY,
-      })
+    if (timeTurn < call.timeAbort) {
+      events.starts.push({ id, time: timeStart })
+      timeFree = duration === 0 ? timeTurn : timeEnd
     }
   }
   return events
 }
 
-function compareEvents(a: SimEvent, b: SimEvent): number {
-  if (a.time !== b.time) {
-    return a.time > b.time ? 1 : -1
-  }
-  if (a.phase !== b.phase) {
-    return a.phase > b.phase ? 1 : -1
-  }
-  return a.actionIndex > b.actionIndex
-    ? 1
-    : a.actionIndex < b.actionIndex
-      ? -1
-      : 0
-}
-
-// Binary search + element shifting instead of splice to avoid O(n) array reallocation
-function insertEvent(
-  events: SimEvent[],
-  searchFrom: number,
-  event: SimEvent,
-): void {
-  let lo = searchFrom
-  let hi = events.length
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1
-    if (compareEvents(events[mid], event) <= 0) {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
-  }
-  events.push(event)
-  for (let i = events.length - 1; i > lo; i--) {
-    events[i] = events[i - 1]
-  }
-  events[lo] = event
-}
-
-// endregion
-
 type TestContext = {
   log: boolean
-  throwIfError: () => void
-  onError: (error: any) => void
-  priorityQueue: PriorityQueue
+  queue: PriorityQueue
   clock: ClockMock
-  /** Actions to add to the queue, in the order of adding */
+  /** The value of the clock at the start of the test */
+  timeOrigin: number
+  /** The test adds each at its addTime, and those with the same addTime in this order */
   actions: Action[]
-  /** Actual order action ids */
-  orderActual: number[]
-  /** Expected order action ids */
-  orderExpected: number[]
+  actual: Events
+  expected: Events
 }
 
 async function runAction(context: TestContext, action: Action): Promise<void> {
-  const { log, priorityQueue, clock, orderActual, onError } = context
+  const { log, queue, clock, timeOrigin, actual } = context
+  const { id, readyToRunTime, abortTime, duration } = action
+  const abortController = abortTime == null ? null : new AbortControllerFast()
 
-  const priority =
-    action.priority != null ? priorityCreate(action.priority) : null
+  function getTime(): number {
+    return clock.time.value() - timeOrigin
+  }
+
+  function abort() {
+    abortController?.abort(new Error(`TEST_ABORT: ${id}`))
+  }
+
+  function end(): number {
+    if (action.throwError) {
+      throw new Error(`TEST_ERROR: ${id}`)
+    }
+    return id
+  }
+
+  function func(abortSignal?: null | IAbortSignalFast): PromiseOrValue<number> {
+    const time = getTime()
+    actual.starts.push({ id, time })
+    if (log) {
+      console.log(`[test][action-${id}] started; time: ${time}`)
+    }
+    // An error here becomes the result of the action, which the model does not expect
+    assert.strictEqual(abortSignal, abortController?.signal ?? null)
+    return duration === 0
+      ? end()
+      : delay(duration, abortSignal, clock).then(end)
+  }
+
   await delay(action.addTime, null, clock)
-
   if (log) {
-    console.log(
-      `[test][action-${action.id}] added; priority: ${action.priority}; addTime: ${action.addTime}`,
-    )
+    console.log(`[test][action-${id}] added; time: ${getTime()}`)
   }
 
-  let abortController: IAbortControllerFast | null = null
-  if (action.abortTime != null) {
-    abortController = new AbortControllerFast()
-    if (action.abortTime === 0) {
-      abortController.abort(new AbortError(`TEST_ABORT: ${action.id}`))
-    } else {
-      clock.time.setTimeout(() => {
-        abortController!.abort(new AbortError(`TEST_ABORT: ${action.id}`))
-      }, action.abortTime)
-    }
+  if (abortTime === 0) {
+    abort()
+  } else if (abortTime != null) {
+    clock.time.setTimeout(abort, abortTime)
   }
 
-  let started = false
-  let timeStart: number | null = null
-
-  const runFuncSync: PriorityQueueRunFunc<number> = abortSignal => {
-    if (started) {
-      onError(
-        new Error(
-          `[test] Action started multiple times: ${formatObject(action)}`,
-        ),
-      )
-    }
-    started = true
-
-    checkAbortSignal(abortSignal, abortController?.signal)
-    timeStart = clock.time.value()
-    orderActual.push(action.id)
-
-    if (log) {
-      console.log(
-        `[test][action-${action.id}] started sync; time: ${timeStart}`,
-      )
-    }
-
-    if (action.throwError) {
-      throw new TestError(`TEST_ERROR: ${action.id}`)
-    }
-
-    return action.id
+  const priority = priorityCreate(action.priority)
+  let promise: Promise<number>
+  if (readyToRunTime == null) {
+    promise = queue.run(func, priority, abortController?.signal)
+  } else {
+    const task = queue.runTask(func, priority, abortController?.signal)
+    clock.time.setTimeout(() => {
+      task.setReadyToRun(true)
+    }, readyToRunTime)
+    promise = task.result
   }
 
-  const runFuncAsync: PriorityQueueRunFunc<number> = async abortSignal => {
-    if (started) {
-      onError(
-        new Error(
-          `[test] Action started multiple times: ${formatObject(action)}`,
-        ),
-      )
-    }
-    started = true
-
-    checkAbortSignal(abortSignal, abortController?.signal)
-    timeStart = clock.time.value()
-    orderActual.push(action.id)
-
-    if (log) {
-      console.log(
-        `[test][action-${action.id}] started async; time: ${timeStart}; duration: ${action.duration}`,
-      )
-    }
-
-    await delay(action.duration, abortSignal, clock)
-    checkAbortSignal(abortSignal, abortController?.signal)
-
-    if (action.throwError) {
-      throw new TestError(`TEST_ERROR: ${action.id}`)
-    }
-
-    return action.id
-  }
-
-  const runFunc = action.duration === 0 ? runFuncSync : runFuncAsync
-
-  const timeAdd: number = clock.time.value()
-
-  let runResult: number | null = null
-  let runError: TestError | AbortError | null = null
-  try {
-    if (action.readyToRunTime != null) {
-      const task = priorityQueue.runTask(
-        runFunc,
-        priority,
-        abortController?.signal,
-      )
-      clock.time.setTimeout(() => {
-        task.setReadyToRun(true)
-      }, action.readyToRunTime)
-      runResult = await task.result
-    } else {
-      runResult = await priorityQueue.run(
-        runFunc,
-        priority,
-        abortController?.signal,
-      )
-    }
-  } catch (error: any) {
-    if (error instanceof TestError || error instanceof AbortError) {
-      runError = error
-    } else {
-      throw error
-    }
-  }
-
-  const timeEnd = clock.time.value()
-
-  checkActionResult(action, runResult, runError, timeAdd, timeStart, timeEnd)
-}
-
-function checkAbortSignal(
-  actual: IAbortSignalFast | null | undefined,
-  expected: IAbortSignalFast | null | undefined,
-) {
-  if ((actual == null) !== (expected == null)) {
-    throw new Error(
-      `[test] Abort signal presence mismatch, (actual == null)(${actual == null}) !== (expected == null)(${expected == null})`,
-    )
-  }
-  if (actual == null || expected == null) {
-    return
-  }
-  if (actual.aborted !== expected.aborted) {
-    throw new Error(
-      `[test] Abort signal aborted state mismatch, actual.aborted: ${actual.aborted} !== expected.aborted: ${expected.aborted}`,
-    )
+  const result = await promise.catch(
+    (error: unknown) => (error as Error).message,
+  )
+  const time = getTime()
+  actual.ends[id] = { time, result }
+  if (log) {
+    console.log(`[test][action-${id}] ended; time: ${time}; result: ${result}`)
   }
 }
 
-function checkActionResult(
-  action: Action,
-  runResult: number | null,
-  runError: TestError | AbortError | null,
-  timeAdd: number,
-  timeStart: number | null,
-  timeEnd: number,
-): void {
-  const timeStartFromAdd = timeStart != null ? timeStart - timeAdd : null
-
-  if (
-    timeStartFromAdd != null &&
-    timeStartFromAdd < (action.readyToRunTime ?? 0)
-  ) {
-    throw new Error(
-      `[test] Action started before readyToRunTime, action: ${formatObject(
-        action,
-      )}, timeAdd: ${timeAdd}, timeStart: ${timeStart}, timeStartFromAdd: ${timeStartFromAdd}`,
+function checkEvents({ actions, actual, expected }: TestContext): void {
+  if (!deepEqualJsonLike(actual, expected)) {
+    assert.deepStrictEqual(
+      actual,
+      expected,
+      `Events actual !== expected:\n${formatObject({ actions, actual, expected })}`,
     )
-  }
-
-  // null - unknown if should abort or not
-  const shouldAbort =
-    timeStartFromAdd == null ||
-    (action.abortTime != null &&
-      action.abortTime <= timeStartFromAdd + action.duration)
-  const shouldAbortBeforeStart =
-    timeStartFromAdd == null ||
-    (action.abortTime != null && action.abortTime <= timeStartFromAdd)
-
-  if (shouldAbort) {
-    if (runError == null) {
-      throw new Error(
-        `[test] Action was expected to be aborted but completed successfully: ${formatObject(
-          action,
-        )}`,
-      )
-    }
-    if (!(runError instanceof AbortError)) {
-      throw new Error(
-        `[test] Action was expected to be aborted but threw different error: ${formatObject(
-          action,
-        )}, error: ${formatObject(runError)}`,
-      )
-    }
-    if (runError.message !== `TEST_ABORT: ${action.id}`) {
-      throw new Error(
-        `[test] Action was aborted with unexpected error message: ${formatObject(
-          action,
-        )}, error: ${formatObject(runError)}`,
-      )
-    }
-  } else if (runError instanceof AbortError) {
-    throw new Error(
-      `[test] Action was not expected to be aborted but was aborted: ${formatObject(
-        action,
-      )}, error: ${formatObject(runError)}`,
-    )
-  } else if (action.throwError) {
-    if (runError == null) {
-      throw new Error(
-        `[test] Action should throw error but did not: ${formatObject(action)}`,
-      )
-    }
-    if (runError.message !== `TEST_ERROR: ${action.id}`) {
-      throw new Error(
-        `[test] Action threw unexpected error: ${formatObject({
-          action,
-          runError,
-        })}`,
-      )
-    }
-  } else {
-    if (runError != null) {
-      throw new Error(
-        `[test] Action threw error but should not: ${formatObject({
-          action,
-          runError,
-        })}`,
-      )
-    }
-    if (runResult !== action.id) {
-      throw new Error(
-        `[test] Action run result unexpected: ${formatObject({
-          action,
-          runResult,
-        })}`,
-      )
-    }
-  }
-
-  if (shouldAbortBeforeStart) {
-    if (timeStart != null) {
-      throw new Error(
-        `[test] Action was expected to be aborted before start but has start time: ${formatObject(
-          action,
-        )}, timeStart: ${timeStart}`,
-      )
-    }
-  } else if (timeStart == null) {
-    throw new Error(
-      `[test] Action run func did not start: ${formatObject(action)}`,
-    )
-  } else {
-    const durationActual = timeEnd - timeStart
-    const durationExpected =
-      action.abortTime == null
-        ? action.duration
-        : Math.max(
-            0,
-            Math.min(action.duration, action.abortTime - timeStartFromAdd!),
-          )
-    if (durationActual !== durationExpected) {
-      throw new Error(
-        `[test] duration actual (${durationActual}) !== expected (${durationExpected}) for action ${formatObject(action)}`,
-      )
-    }
   }
 }
 
@@ -688,47 +340,13 @@ type TestOptions = {
   context: TestContext
 }
 
-async function test(options: TestOptions): Promise<void> {
-  const { context } = options
-  const { throwIfError, clock, actions, orderActual, orderExpected } = context
-
-  const promises = actions.map(action => runAction(context, action))
-
-  let hasError = false
-  let error: any = null
-  let hasResult = false
-  Promise.all(promises).then(
-    () => {
-      hasResult = true
-    },
-    reason => {
-      hasError = true
-      error = reason
-    },
-  )
-
-  await waitClockTimeMock(clock.time)
-  throwIfError()
-
-  if (hasError) {
-    throw error
+async function test({ context }: TestOptions): Promise<void> {
+  for (const action of context.actions) {
+    void runAction(context, action)
   }
-  if (!hasResult) {
-    throw new Error(
-      `[test] Actions did not complete in time:\n${formatObject({ actions, orderActual, orderExpected })}`,
-    )
-  }
-  if (!deepEqualJsonLike(orderActual, orderExpected)) {
-    assert.deepStrictEqual(
-      orderActual,
-      orderExpected,
-      `Order actual !== expected:\n${formatObject({ actions, orderActual, orderExpected })}`,
-    )
-  }
-
-  clock.time.addValue(1e9)
-  await waitClockTimeMock(clock.time)
-  throwIfError()
+  // It ends when no timer of the clock is left, so an action that has not ended by then never ends
+  await waitClockTimeMock(context.clock.time)
+  checkEvents(context)
 }
 
 describe('PriorityQueue', { timeout: 7 * 60 * 60 * 1000 }, () => {

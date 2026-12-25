@@ -96,6 +96,8 @@
     "./src/common/async/value-state/**/*",
     "./src/common/async/lazy.*",
     "./src/common/url/urlGet.*",
-    "./src/common/number/floatAsInt.*"
+    "./src/common/number/floatAsInt.*",
+    "./src/common/string/color/**/*",
+    "./src/common/async/priority-queue/**/*"
   ]
 }
