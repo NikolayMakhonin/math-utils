@@ -20,8 +20,8 @@ export function promiseLikeToPromise<T>(
     return value
   }
   if (isPromiseLike(value)) {
-    // A function of its own creates the promise. With `new Promise` in this place, a call allocated 40 bytes and took
-    // 24 to 29% longer also for a value without a then method, for which no promise is created
+    // A function of its own creates the promise. With `new Promise` in this place, a call with a value without a then
+    // method allocated 40 bytes and took 3.1 to 3.2 times as long in Node.js 22, although it creates no promise
     return thenableToPromise(value)
   }
   return value

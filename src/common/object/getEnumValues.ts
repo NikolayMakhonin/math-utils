@@ -10,8 +10,9 @@ export function getEnumValues<EnumType extends Obj>(
 ): EnumOf<EnumType>[] {
   const filter = options?.filter
   const values: EnumOf<EnumType>[] = []
-  // Object.keys took 17 to 50% less time than for...in with a check of own keys, at 32 to 112 bytes more per call for
-  // the array of the keys. The cast gives the keys the type that for...in gives them
+  // Object.keys and not for...in with a check of own keys. On enums of 8 members in Node.js 22, a call took 50 to 500 ns
+  // less with Object.keys when the calls got many different enums, and about 65 ns more when all of them got the same
+  // enum. The cast gives the keys the type that for...in gives them
   const keys = Object.keys(enumObject) as Extract<keyof EnumType, string>[]
   for (let i = 0, len = keys.length; i < len; i++) {
     const key = keys[i]

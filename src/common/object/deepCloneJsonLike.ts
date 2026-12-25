@@ -13,8 +13,7 @@ export function deepCloneJsonLike<T>(value: T): T {
 
   if (Array.isArray(value)) {
     const result: unknown[] = []
-    // A loop, because map would keep the holes of a sparse array, where the copy must have null. With map, the copy of
-    // 3 or 8 texts or numbers also took 26 to 34% longer
+    // A loop, because map would keep the holes of a sparse array, where the copy must have null
     for (let i = 0, len = value.length; i < len; i++) {
       result.push(deepCloneJsonLike(value[i]))
     }

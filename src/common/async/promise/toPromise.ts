@@ -7,8 +7,7 @@ import { promiseLikeToPromise } from './promiseLikeToPromise'
  * method, it calls this method before it returns, while Promise.resolve calls it later
  */
 export function toPromise<T>(value: PromiseLikeOrValue<T>): Promise<T> {
-  // Without this check, a call with a promise took 7.7 to 8.0 times as long. The check makes a call with another object
-  // that has a then method 3 to 4% longer
+  // Without this check, a call with a promise took 1.4 to 1.5 times as long in Node.js 22
   if (value instanceof Promise) {
     return value
   }

@@ -39,7 +39,7 @@ function compareArrays(a: unknown[], b: unknown[]): CompareResult {
     const itemA = a[i]
     const itemB = b[i]
     // The function compareJsonLike begins with the same check of itemA === itemB. But without the check here, equal
-    // arrays of 8 numbers took up to 27% longer
+    // arrays of 8 numbers took 38 to 46% longer in Node.js 22
     const result = itemA === itemB ? 0 : compareJsonLike(itemA, itemB)
     if (result !== 0) {
       return result

@@ -12,9 +12,9 @@ export function getNormalizedObject<T>(
   options?: null | GetNormalizedObjectOptions,
 ): T {
   if (Array.isArray(value)) {
-    // With a lambda that captures options in place of getNormalizedItem, a call took up to 33% longer, also a call with
-    // a text, which never comes to this line. The reason is that V8 allocates an object for the captured parameters at
-    // the start of every call
+    // With a lambda that captures options in place of getNormalizedItem, a call took up to 45% longer in Node.js 22,
+    // also a call with a text, which never comes to this line. The reason is that V8 allocates an object for the
+    // captured parameters at the start of every call
     return value.map(getNormalizedItem, options) as T
   }
   if (!isPlainObject(value)) {
@@ -59,8 +59,8 @@ function sortKeys(keys: string[]): void {
     keys.sort()
     return
   }
-  // An insertion sort. With keys.sort() in its place, getNormalizedObject took 1.5 to 1.6 times as long on an object
-  // of 4 keys, and allocated 1032 bytes in place of 152
+  // An insertion sort. With keys.sort() in its place, getNormalizedObject took 1.6 to 1.7 times as long on an object
+  // of 4 keys in Node.js 22, and allocated 1032 bytes in place of 152
   for (let i = 1; i < len; i++) {
     const key = keys[i]
     let j = i
@@ -74,5 +74,5 @@ function sortKeys(keys: string[]): void {
 /* eslint-enable sonarjs/no-alphabetical-sort, sonarjs/strings-comparison */
 
 // The insertion sort is slowest on keys in the reverse order. On up to 7 such keys, it was not slower than keys.sort().
-// On 8 such keys that share a long beginning, getNormalizedObject took 7 to 14% longer than with keys.sort()
+// On 8 such keys that share a long beginning, it was slower
 const INSERTION_SORT_KEYS_MAX = 7

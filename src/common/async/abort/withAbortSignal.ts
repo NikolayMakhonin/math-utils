@@ -25,8 +25,8 @@ export function withAbortSignal({
   onAbort,
 }: WithAbortSignalOptions<unknown>): unknown {
   abortSignal?.throwIfAborted()
-  // Without a subscription, nothing has to be undone after func, so this path needs no runWithFinally. It takes 72 to
-  // 88% less time than the path below if func returns no promise, and 11 to 13% less if it does
+  // Without a subscription, nothing has to be undone after func, so this path needs no runWithFinally. Through
+  // runWithFinally, such a call took 1.9 to 17 times as long in Node.js 22 when func returned no promise
   if (abortSignal == null || onAbort == null) {
     return promiseLikeToPromise(func(abortSignal))
   }

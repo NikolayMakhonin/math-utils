@@ -52,7 +52,8 @@ export function runWithFinally<Context, Result>(
 }
 
 // The part of runWithFinally after init. It is a function of the module, because a function inside runWithFinally would
-// be created anew by every call, which took 64 bytes and 8 to 27% more time in a synchronous call
+// be created anew by every call. With such a function, a synchronous call took 6 to 21 times as long in Node.js 22, and
+// it allocated 64 bytes more
 // eslint-disable-next-line sonarjs/function-return-type -- It returns without a promise while func and onFinally return no promise, by design
 function runFuncWithFinally<Context, Result>(
   func: (context: Context) => PromiseLikeOrValue<Result>,
