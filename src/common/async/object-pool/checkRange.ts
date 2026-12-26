@@ -1,6 +1,6 @@
 /**
- * Throws for a range of indices whose start and end are not integers with 0 <= start <= end,
- * with prefix in front of the message
+ * Throws unless `start` and `end`, the bounds of a range of indexes, are integers with 0 <= start <= end. The message
+ * of the error starts with `prefix`
  */
 export function checkRange(start: number, end: number, prefix: string): void {
   if (

@@ -255,7 +255,7 @@ describe('TaskRepeated', () => {
         },
       )
       await expect(repeated.run()).rejects.toThrow(
-        '[delay] milliseconds must be a finite number: NaN',
+        '[delay] milliseconds (NaN) should be a finite number',
       )
       expect(executions).toBe(1)
     }

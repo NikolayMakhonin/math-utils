@@ -88,6 +88,11 @@ const FILES = [
   'src/common/cache/getJsonKey.*',
   'src/common/cache/getHashKey.*',
   'src/node/cache/generateTempFileName.*',
+  'src/common/async/wait/delay.*',
+  'src/common/async/pool/checkPoolCount.*',
+  'src/common/async/pool/PoolHoldError.*',
+  'src/common/async/object-pool/checkRange.*',
+  'src/common/test/match/matchers/constants.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

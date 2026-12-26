@@ -245,7 +245,7 @@ describe('TaskThrottled', () => {
       return time
     })
     await expect(throttled.run({ throttleTime: NaN })).rejects.toThrow(
-      '[delay] milliseconds must be a finite number: NaN',
+      '[delay] milliseconds (NaN) should be a finite number',
     )
     await throttled.run()
     expect(executions).toBe(2)
