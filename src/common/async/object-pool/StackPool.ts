@@ -2,55 +2,61 @@ import { checkPoolCount } from 'src/common/async/pool/checkPoolCount'
 import { checkRange } from './checkRange'
 
 /**
- * LIFO storage (Last-In, First-Out) for pooled objects.
- * A count of get is an integer >= 0, and a range of release has integers with 0 <= start <= end.
- * Both methods throw for any other count or range
+ * A store for the free objects of an object pool. It is a stack: the method get takes the objects that the method
+ * release has stored last
  */
 export interface IStackPool<TObject> {
-  readonly objects: ReadonlyArray<TObject>
+  /** The stored objects, in the order in which they were stored */
+  readonly objects: readonly TObject[]
+  /** How many objects are stored */
   readonly size: number
 
-  /** Takes up to count objects from the top, fewer when fewer are stored */
+  /**
+   * Takes `count` objects out of the store and returns them in the order in which they were stored. If the store holds
+   * fewer objects, it takes all of them. Throws unless `count` is an integer >= 0
+   */
   get(count: number): TObject[]
 
-  release(objects: TObject[], start?: null | number, end?: null | number): void
+  /**
+   * Stores the items of the array from the index `start` up to the index `end`, without the item at `end`. The defaults
+   * are the start and the end of the array, and an `end` after the end of the array means its end. Skips items that are
+   * null or undefined. Throws unless `start` and `end` are integers with 0 <= start <= end
+   */
+  release(
+    objects: readonly TObject[],
+    start?: null | number,
+    end?: null | number,
+  ): void
 }
 
 export class StackPool<TObject> implements IStackPool<TObject> {
-  private readonly _objects: TObject[] = []
+  readonly #objects: TObject[] = []
 
-  get objects(): ReadonlyArray<TObject> {
-    return this._objects
+  get objects(): readonly TObject[] {
+    return this.#objects
   }
 
-  get size() {
-    return this._objects.length
+  get size(): number {
+    return this.#objects.length
   }
 
   get(count: number): TObject[] {
     checkPoolCount(count, '[StackPool][get]')
-    const len = this._objects.length
-    if (count > len) {
-      count = len
-    }
-    const start = len - count
-    const objects = this._objects.slice(start)
-    this._objects.length = start
-    return objects
+    return this.#objects.splice(Math.max(0, this.#objects.length - count))
   }
 
-  release(objects: TObject[], start?: null | number, end?: null | number) {
-    if (start == null) {
-      start = 0
-    }
-    if (end == null) {
-      end = objects.length
-    }
-    checkRange(start, end, '[StackPool][release]')
-    for (let i = start; i < end; i++) {
+  release(
+    objects: readonly TObject[],
+    start?: null | number,
+    end?: null | number,
+  ): void {
+    const startIndex = start ?? 0
+    const endIndex = end ?? objects.length
+    checkRange(startIndex, endIndex, '[StackPool][release]')
+    for (let i = startIndex; i < endIndex; i++) {
       const obj = objects[i]
       if (obj != null) {
-        this._objects.push(obj)
+        this.#objects.push(obj)
       }
     }
   }

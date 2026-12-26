@@ -94,6 +94,11 @@ const FILES = [
   'src/common/async/object-pool/checkRange.*',
   'src/common/test/match/matchers/constants.*',
   'src/common/async/timeout/**',
+  'src/common/time/getDateInet.*',
+  'src/common/time/getDateInetRange.*',
+  'src/common/async/object-pool/StackPool.*',
+  'src/node/test/refactor/loadJson.*',
+  'src/node/test/refactor/saveJson.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

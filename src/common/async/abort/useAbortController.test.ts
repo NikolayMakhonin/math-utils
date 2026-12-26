@@ -1,5 +1,8 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { IAbortSignalFast } from '@flemist/abort-controller-fast'
+import {
+  AbortError,
+  type IAbortSignalFast,
+} from '@flemist/abort-controller-fast'
 import type { PromiseOrValue } from 'src/common/types/common'
 import { ManualPromise } from '../promise/ManualPromise'
 import { useAbortController } from './useAbortController'
@@ -13,6 +16,10 @@ describe('useAbortController', () => {
     }
     expect(useAbortController(func)).toBe(false)
     expect(signals[0].aborted).toBe(true)
+    expect(signals[0].reason).toBeInstanceOf(AbortError)
+    expect(String(signals[0].reason)).toBe(
+      'AbortError: [useAbortController] func has ended',
+    )
     expect(useAbortController(func)).toBe(false)
     expect(signals[1]).not.toBe(signals[0])
   })

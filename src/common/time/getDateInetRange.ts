@@ -3,18 +3,27 @@ import { DATE_JUMP_MINIMUM } from './clock-date'
 import { clockReal } from './clock'
 import type { NumberRange } from 'src/common/types'
 
+// A second, because a server writes only whole seconds into the Date header and leaves out the rest
+const DATE_HEADER_LAG_MAXIMUM = 1000
+
 export type GetDateInetRangeOptions = GetDateInetOptions & {
   /**
-   * Don't throw when Date.now() jumps forward by more than DATE_JUMP_MINIMUM during the request.
-   * Widen the range by the jump instead. The range then still holds real time
+   * With true, the function does not throw when Date.now() jumps forward by more than DATE_JUMP_MINIMUM during the
+   * request. Instead, the range gets wider by this jump, so it still contains real time. Every other error is thrown as
+   * without this option
    */
   dontThrow?: null | boolean
 }
 
 /**
- * Returns the range that holds real time at the moment of the return, in whole milliseconds.
- * The range comes from the Date header of a web server response.
- * Throws when Date.now() jumps forward by more than DATE_JUMP_MINIMUM during the request, such as after a sleep
+ * Asks a web server for the time, and returns the range that contains real time at the moment of the return. Both ends
+ * are dates in whole milliseconds, like Date.now().
+ * The range comes from the Date header of the response. Its width is 1 second plus the duration of the request, because
+ * the header holds only whole seconds, and the server can write it at any moment of the request.
+ * Throws if the request fails, if the response has no valid Date header, if the timeout passes (a TimeoutError), or if
+ * `abortSignal` aborts (the reason of the abort).
+ * Throws also if Date.now() jumps forward by more than DATE_JUMP_MINIMUM during the request. The device may have slept
+ * then, so the duration of the request is not certain
  */
 export async function getDateInetRange(
   options?: null | GetDateInetRangeOptions,
@@ -23,20 +32,18 @@ export async function getDateInetRange(
   const timeStart = clock.time.value()
   const dateStart = Date.now()
   const dateInet = await getDateInet(options)
-  const duration = clock.time.value() - timeStart
+  let duration = clock.time.value() - timeStart
   const dateJump = Date.now() - dateStart - duration
-  let durationMaximum = duration
   if (dateJump > DATE_JUMP_MINIMUM) {
     if (!options?.dontThrow) {
       throw new Error(
         `[getDateInetRange] Date.now() got ahead of clock.time.value() by ${dateJump} ms during the request, so clock.time.value() may have missed a sleep`,
       )
     }
-    // A sleep that clock.time.value() missed makes the request as long as Date.now() counted it
-    durationMaximum += dateJump
+    // During a sleep of the device, clock.time.value() can stand still, while Date.now() counts the sleep too
+    duration += dateJump
   }
-  // The server truncates the Date header to whole seconds.
-  // It sets the header between the request and the response.
-  // So at the response, real time lies between dateInet and dateInet + 1 second + the longest duration of the request
-  return [dateInet, dateInet + 1000 + Math.ceil(durationMaximum)]
+  // The server has written the header at an unknown moment of the request, so at most the whole duration has passed
+  // since that moment
+  return [dateInet, dateInet + DATE_HEADER_LAG_MAXIMUM + Math.ceil(duration)]
 }

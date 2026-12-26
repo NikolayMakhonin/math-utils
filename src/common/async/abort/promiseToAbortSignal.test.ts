@@ -16,8 +16,10 @@ describe('promiseToAbortSignal', () => {
   }
 
   it('base', async () => {
-    expect(await getReasonAfterSettle(Promise.resolve(1))).toBeInstanceOf(
-      AbortError,
+    const reasonResolved = await getReasonAfterSettle(Promise.resolve(1))
+    expect(reasonResolved).toBeInstanceOf(AbortError)
+    expect(String(reasonResolved)).toBe(
+      'AbortError: [promiseToAbortSignal] the promise has resolved',
     )
 
     const error = new Error('reason')

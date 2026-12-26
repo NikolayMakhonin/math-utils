@@ -1,6 +1,7 @@
 import type { CDPSession, Page } from 'playwright'
 import { delay } from 'src/common/async/wait/delay'
-import { loadJson, saveJson } from './loadSaveJson'
+import { loadJson } from './loadJson'
+import { saveJson } from './saveJson'
 import { DIFF_NEW, DIFF_OLD, getObjectsDiff } from './getObjectsDiff'
 import * as fs from 'fs'
 import { getAllElements } from './getAllElements'

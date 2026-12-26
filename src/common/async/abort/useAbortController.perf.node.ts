@@ -51,11 +51,11 @@ describe('useAbortController perf', () => {
             }
           }
         },
-        // The controller and its abort alone, which every call makes
+        // The controller and its abort with a given reason alone, which every call makes
         () => {
           for (let i = 0; i < CALLS_COUNT; i++) {
             const abortController = new AbortControllerFast()
-            abortController.abort()
+            abortController.abort(error)
             output = abortController.signal
           }
         },
@@ -66,8 +66,8 @@ describe('useAbortController perf', () => {
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
     // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
-    // cycles.absoluteDiff: [1530873 +/- 144497, 1924406 +/- 134295, 1196363 +/- 72916]
-    // gc.allocatedBytes.absoluteDiff: [104800 +/- 0, 108800 +/- 0, 80000 +/- 0]
+    // cycles.absoluteDiff: [22155 +/- 1116, 142052 +/- 3358, 1293 +/- 847]
+    // gc.allocatedBytes.absoluteDiff: [32800 +/- 0, 36800 +/- 0, 4800 +/- 0]
   })
 
   it('awaited calls with a func that returns a promise that resolves and one that rejects', async () => {
@@ -101,7 +101,7 @@ describe('useAbortController perf', () => {
         `\nresult:\n${inspect(result, { depth: null })}\noutput: ${typeof output}\n`,
     )
     // The results on one computer for each function after the empty one, the mean of 3 processes +/- its 95% interval:
-    // cycles.absoluteDiff: [2614843 +/- 305608, 3060192 +/- 378481]
-    // gc.allocatedBytes.absoluteDiff: [143352 +/- 0, 149752 +/- 0]
+    // cycles.absoluteDiff: [52879 +/- 2183, 480582 +/- 19879]
+    // gc.allocatedBytes.absoluteDiff: [82552 +/- 0, 88952 +/- 0]
   })
 })

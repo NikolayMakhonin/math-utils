@@ -4,15 +4,21 @@ import { StackPool } from './StackPool'
 describe('StackPool', () => {
   it('base', () => {
     const stackPool = new StackPool<{ id: number }>()
-    stackPool.release([{ id: 1 }, { id: 2 }, { id: 3 }], 1, 3)
+    stackPool.release([{ id: 1 }, { id: 2 }, { id: 3 }, { id: 5 }], 1, 3)
     expect(stackPool.objects.map(o => o.id)).toEqual([2, 3])
-    // An end past the length of the array stores the items that the array has
+    // An end after the end of the array means its end
     stackPool.release([{ id: 4 }], 0, 2)
     expect(stackPool.objects.map(o => o.id)).toEqual([2, 3, 4])
     expect(stackPool.get(0)).toEqual([])
     expect(stackPool.get(2).map(o => o.id)).toEqual([3, 4])
     expect(stackPool.get(5).map(o => o.id)).toEqual([2])
     expect(stackPool.size).toBe(0)
+  })
+
+  it('release skips null and undefined, but no other value', () => {
+    const stackPool = new StackPool<number | null | undefined>()
+    stackPool.release([null, 0, undefined, 1])
+    expect(stackPool.objects).toEqual([0, 1])
   })
 
   it('errors', () => {

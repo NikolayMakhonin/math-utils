@@ -25,10 +25,12 @@ describe('getDateInetRange', () => {
   // The response comes after requestTime of real time,
   // while Date.now() also jumps forward by dateJump
   function stubFetch(requestTime: number, dateJump: number) {
-    vi.stubGlobal('fetch', async () => {
+    vi.stubGlobal('fetch', () => {
       dateDevice += requestTime + dateJump
       performanceNow += requestTime
-      return new Response(null, { headers: { date: DATE_HEADER } })
+      return Promise.resolve(
+        new Response(null, { headers: { date: DATE_HEADER } }),
+      )
     })
   }
 
@@ -71,9 +73,11 @@ describe('getDateInetRange', () => {
 
   it('measures the request by options.clock', async () => {
     const clock = new ClockMock()
-    vi.stubGlobal('fetch', async () => {
+    vi.stubGlobal('fetch', () => {
       clock.time.addValue(300)
-      return new Response(null, { headers: { date: DATE_HEADER } })
+      return Promise.resolve(
+        new Response(null, { headers: { date: DATE_HEADER } }),
+      )
     })
     expect(
       await getDateInetRange({ url: 'https://example.test/', clock }),
@@ -82,10 +86,14 @@ describe('getDateInetRange', () => {
 
   it('errors', async () => {
     stubFetch(300, DATE_JUMP_MINIMUM + 1)
-    await expect(
-      getDateInetRange({ url: 'https://example.test/' }),
-    ).rejects.toThrow(
-      /Date\.now\(\) got ahead of clock\.time\.value\(\) by 1001 ms/,
+    await expect(getDateInetRange()).rejects.toThrow(
+      'Date.now() got ahead of clock.time.value() by 1001 ms',
     )
+
+    // The option dontThrow concerns only the jump
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('no network')))
+    await expect(
+      getDateInetRange({ url: 'https://example.test/', dontThrow: true }),
+    ).rejects.toThrow('no network')
   })
 })

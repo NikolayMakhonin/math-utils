@@ -19,7 +19,7 @@ function getDateInetInWorker(): Promise<number> {
     { type: 'module' },
   )
   return new Promise<number>((resolve, reject) => {
-    worker.onmessage = event => {
+    worker.onmessage = (event: MessageEvent<number>) => {
       resolve(event.data)
     }
     worker.onerror = event => {
@@ -38,6 +38,8 @@ describe('getDateInet', () => {
 
   it('default url in a page', async () => {
     test(await getDateInet())
+    // The call ends the loading of the body and reads the header after that
+    test(await getDateInet({ method: 'GET' }))
   })
 
   it('default url in a web worker', async () => {
