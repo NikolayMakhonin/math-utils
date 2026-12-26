@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import { chromium, type Browser } from 'playwright'
 import { AbortControllerFast, AbortError } from '@flemist/abort-controller-fast'
 import { Pool } from 'src/common/async/pool/Pool'
-import { withTimeout } from 'src/common/async/timeout/withTimeout'
 import { AbortSignalMock } from 'src/common/test/AbortSignalMock'
 import { useBrowser } from '../e2e/test/useBrowser'
 import { createTestE2e } from './createTestE2e'
@@ -33,11 +32,11 @@ describe('createTestE2e', () => {
   )
 
   it(
-    'fails when the test function throws an AbortError without an abort of the test, such as a timeout',
+    'fails when the test function throws an AbortError without an abort of the test',
     { timeout: 60 * 1000 },
     async () => {
-      const testE2e = createTestE2e(async () => {
-        await withTimeout(() => new Promise(() => {}), { timeout: 10 })
+      const testE2e = createTestE2e(() => {
+        throw new AbortError('[test] an operation inside the test was aborted')
       })
       await useBrowser({ browserType: chromium })(async browser => {
         await expect(testE2e(getTestArgs(browser))).rejects.toThrow(AbortError)

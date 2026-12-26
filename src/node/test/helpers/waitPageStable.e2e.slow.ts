@@ -7,6 +7,7 @@ import {
   type BrowserType,
   type Page,
 } from 'playwright'
+import { TimeoutError } from 'src/common/async/timeout/TimeoutError'
 import { delay } from 'src/common/async/wait/delay'
 import { useBrowser } from '../e2e/test/useBrowser'
 import { useBrowserContext } from '../e2e/test/useBrowserContext'
@@ -169,7 +170,7 @@ describe('waitPageStable', () => {
           await expect(
             waitPageStable(page, { stableTime: 100, timeout: 500 }),
           ).rejects.toThrow(
-            new Error(
+            new TimeoutError(
               '[test][waitPageStable] timed out after 500ms waiting for page to stabilize',
             ),
           )

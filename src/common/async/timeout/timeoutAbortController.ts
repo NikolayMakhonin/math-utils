@@ -1,47 +1,52 @@
 import {
   AbortControllerFast,
-  AbortError,
   type IAbortControllerFast,
   type IAbortSignalFast,
 } from '@flemist/abort-controller-fast'
 import { type IClock, clockReal } from 'src/common/time/clock'
+import { TimeoutError } from './TimeoutError'
 
-/** A timeout and an outer abort signal, each of which aborts the operation that takes them */
+/** A timeout and an abort signal. Each of the two aborts the operation that gets them */
 export type TimeoutArgs = {
   abortSignal?: null | IAbortSignalFast
-  /** Milliseconds counted by clock. Without it there is no timeout */
+  /**
+   * Milliseconds, measured by `clock`. null and undefined mean no timeout. A timeout of 0 or less passes as soon as a
+   * timer can fire
+   */
   timeout?: null | number
-  /** Counts the timeout. Default: clockReal */
+  /** Default: clockReal */
   clock?: null | IClock
 }
 
 /**
- * Creates an abort controller that aborts with an AbortError when timeout passes,
- * or with the reason of abortSignal when that signal aborts.
- * Its abort stops its timer and its subscription to abortSignal,
- * so abort it when the operation ends.
- * Without timeout it gives null, and the caller uses abortSignal directly
+ * Creates an abort controller for an operation that has a timeout. The controller aborts with a TimeoutError when the
+ * timeout passes, and with the reason of `abortSignal` when that signal aborts.
+ * Abort the controller yourself when the operation ends. This stops the timer and removes the subscription to
+ * `abortSignal`.
+ * Without a timeout it returns null, also if `abortSignal` is given. The operation can then take `abortSignal` itself.
+ * Throws if the timeout is NaN or above TIMEOUT_MAXIMUM
  */
 export function timeoutAbortController(
   args: undefined | null | TimeoutArgs,
 ): IAbortControllerFast | null {
-  if (!args || args.timeout == null) {
+  if (args?.timeout == null) {
     return null
   }
+  const { timeout, abortSignal } = args
+  const { time } = args.clock ?? clockReal
   const abortController = new AbortControllerFast()
-  const clock = args.clock ?? clockReal
-  const timer = clock.time.setTimeout(() => {
+  const timer: unknown = time.setTimeout(() => {
     abortController.abort(
-      new AbortError(
-        `[timeoutAbortController] Timeout error: ${args.timeout}ms`,
+      new TimeoutError(
+        `[timeoutAbortController] the timeout of ${timeout} ms has passed`,
       ),
     )
-  }, args.timeout)
-  const unsubscribe = args.abortSignal?.subscribe(reason => {
+  }, timeout)
+  const unsubscribe = abortSignal?.subscribe(reason => {
     abortController.abort(reason)
   })
   abortController.signal.subscribe(() => {
-    clock.time.clearTimeout(timer)
+    time.clearTimeout(timer)
     unsubscribe?.()
   })
   return abortController

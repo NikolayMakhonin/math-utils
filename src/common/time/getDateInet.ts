@@ -2,7 +2,7 @@ import {
   type IAbortSignalFast,
   toAbortSignal,
 } from '@flemist/abort-controller-fast'
-import { timeoutAbortController } from 'src/common/async/timeout'
+import { withTimeout } from 'src/common/async/timeout'
 import type { IClock } from 'src/common/time/clock'
 
 export type GetDateInetOptions = {
@@ -34,32 +34,28 @@ export async function getDateInet(options?: null | GetDateInetOptions) {
     url =
       typeof location !== 'undefined' ? location.origin : 'https://google.com'
   }
-  const timeoutController = timeoutAbortController(options)
-  const abortSignal = timeoutController?.signal ?? options?.abortSignal
-  try {
-    const response = await fetch(url, {
-      method: options?.method ?? 'HEAD',
-      // Without it, the browser cache can return a response
-      // with the old Date of the original response
-      cache: 'no-store',
-      signal: abortSignal == null ? null : toAbortSignal(abortSignal),
-    })
-    const dateStr = response.headers.get('date')
-    if (!dateStr) {
-      throw new Error(
-        `[getDateInet] No date header in response from url (${url}); status: ${response.status}`,
-      )
-    }
-    const dateInet = new Date(dateStr).getTime()
-    if (Number.isNaN(dateInet)) {
-      throw new Error(
-        `[getDateInet] Invalid date header (${dateStr}) in response from url (${url}); status: ${response.status}`,
-      )
-    }
-    return dateInet
-  } finally {
-    // Aborting the finished request clears the timer of the timeout
-    // and its subscription to options.abortSignal
-    timeoutController?.abort()
+  const response = await withTimeout(
+    abortSignal =>
+      fetch(url, {
+        method: options?.method ?? 'HEAD',
+        // Without it, the browser cache can return a response
+        // with the old Date of the original response
+        cache: 'no-store',
+        signal: abortSignal == null ? null : toAbortSignal(abortSignal),
+      }),
+    options,
+  )
+  const dateStr = response.headers.get('date')
+  if (!dateStr) {
+    throw new Error(
+      `[getDateInet] No date header in response from url (${url}); status: ${response.status}`,
+    )
   }
+  const dateInet = new Date(dateStr).getTime()
+  if (Number.isNaN(dateInet)) {
+    throw new Error(
+      `[getDateInet] Invalid date header (${dateStr}) in response from url (${url}); status: ${response.status}`,
+    )
+  }
+  return dateInet
 }

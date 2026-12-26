@@ -93,6 +93,7 @@ const FILES = [
   'src/common/async/pool/PoolHoldError.*',
   'src/common/async/object-pool/checkRange.*',
   'src/common/test/match/matchers/constants.*',
+  'src/common/async/timeout/**',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

@@ -242,6 +242,30 @@ const value = await lazy.run()
 
 `withTimeout` rejects as soon as the timeout has passed or the signal is aborted, also if your function does not stop. In version 5 it waited until your function ended, and returned its result. Now your function still runs to its end after the rejection, but nobody gets its result. So make your function stop when the signal that it gets is aborted. If it cannot stop, let it close or delete at its end everything that it has opened or created, because your other code does not get its result any more.
 
+### `withTimeout`, `timeoutAbortController`, `workerRequest`, `getDateInetRange`, `dateSyncStart`
+
+If a timeout passes, its error is now a `TimeoutError`. In version 5 it was an `AbortError`, the same class as after an abort. So look at every place where your code checks `error instanceof AbortError`. If this place must also handle a timeout, check for a `TimeoutError` too:
+
+```ts
+try {
+  await withTimeout(signal => loadUser(signal), { timeout: 10000 })
+} catch (error) {
+  if (error instanceof TimeoutError) {
+    // The server did not answer within 10 seconds
+  }
+}
+```
+
+`dateSyncStart` passes this error to your `onMeasure`.
+
+`SUPPRESS_ABORT_ERROR` does not drop a `TimeoutError`. So after a timeout, `promise.catch(SUPPRESS_ABORT_ERROR)` now rejects.
+
+If your function in a task, for example in `createTaskRepeated`, fails with a `TimeoutError`, the task writes it with `console.error`. In version 5 the task wrote the `AbortError` of a timeout with `console.warn`, or not at all if you passed `logLevel: LogLevel.error`. If you do not want to see timeouts in the console, let `logFuncError` return `false` for them:
+
+```ts
+logFuncError: error => (error instanceof TimeoutError ? false : null)
+```
+
 ### `withAbortSignal`, `delay`
 
 These changes concern calls with a signal that is already aborted at the time of the call.

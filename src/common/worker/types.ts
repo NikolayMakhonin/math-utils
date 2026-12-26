@@ -104,6 +104,7 @@ export class WorkerError extends Error {
 export type ErrorSerializedType = EnumOf<typeof ErrorSerializedType>
 export const ErrorSerializedType = {
   abort: 'abort',
+  timeout: 'timeout',
   worker: 'worker',
   generic: 'generic',
 } as const

@@ -1,5 +1,5 @@
-import { AbortError } from '@flemist/abort-controller-fast'
 import { type Page } from 'playwright'
+import { TimeoutError } from 'src/common/async/timeout/TimeoutError'
 import { withTimeout } from 'src/common/async/timeout/withTimeout'
 
 /** The options of a MutationObserver. At least one of childList, attributes, or characterData must be true */
@@ -45,7 +45,8 @@ export type WaitPageStableOptions = {
 }
 
 /**
- * Resolves once the page has shown no change for stableTime, and rejects when that has not happened within timeout.
+ * Resolves once the page has shown no change for stableTime, and rejects with a TimeoutError when that has not happened
+ * within timeout.
  * Only what mutation and resource turn on counts as a change, so without both it resolves after stableTime.
  * A change inside a frame of the page does not count, and a navigation to another document rejects the wait at once
  */
@@ -68,8 +69,8 @@ export async function waitPageStable(
       { timeout },
     )
   } catch (error) {
-    if (error instanceof AbortError) {
-      throw new Error(
+    if (error instanceof TimeoutError) {
+      throw new TimeoutError(
         `[test][waitPageStable] timed out after ${timeout}ms waiting for page to stabilize`,
         { cause: error },
       )

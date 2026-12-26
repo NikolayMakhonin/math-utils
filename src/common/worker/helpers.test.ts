@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import { AbortError } from '@flemist/abort-controller-fast'
+import { TimeoutError } from 'src/common/async/timeout/TimeoutError'
 import { deserializeError, serializeError } from './helpers'
-import { ErrorSerializedType } from './types'
+import { ErrorSerializedType, WorkerError, WorkerErrorType } from './types'
 
 describe('deserializeError', () => {
   it('restores the properties of an error', () => {
@@ -42,6 +44,18 @@ describe('deserializeError', () => {
 })
 
 describe('serializeError', () => {
+  it('an AbortError, a TimeoutError, and a WorkerError keep their class across a structured clone', () => {
+    function test(error: Error) {
+      const result = deserializeError(structuredClone(serializeError(error)))
+      expect(Object.getPrototypeOf(result)).toBe(Object.getPrototypeOf(error))
+      expect(String(result)).toBe(String(error))
+      expect(result.stack).toBe(error.stack)
+    }
+    test(new AbortError('msg'))
+    test(new TimeoutError('msg'))
+    test(new WorkerError(WorkerErrorType.closed, 'msg'))
+  })
+
   it('an error crosses a structured clone without its properties that the clone cannot take', () => {
     const error: any = new Error('msg')
     error.code = 5

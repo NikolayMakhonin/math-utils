@@ -8,6 +8,7 @@ import {
   WorkerServerResponseType,
 } from './types'
 import { AbortError } from '@flemist/abort-controller-fast'
+import { TimeoutError } from 'src/common/async/timeout/TimeoutError'
 import { setOwnProperty } from 'src/common/object/setOwnProperty'
 
 /** True in a dedicated, shared or service web worker; false in a page and outside browsers */
@@ -22,12 +23,7 @@ export function isWebWorker(): boolean {
 // but not derived classes and custom properties, so we serialize them manually,
 // and in deserialization we restore them.
 export function serializeError(error: any): ErrorSerialized {
-  const type =
-    error instanceof WorkerError
-      ? ErrorSerializedType.worker
-      : error instanceof AbortError
-        ? ErrorSerializedType.abort
-        : ErrorSerializedType.generic
+  const type = getErrorSerializedType(error)
 
   if (!(error instanceof Error)) {
     return {
@@ -64,6 +60,19 @@ export function serializeError(error: any): ErrorSerialized {
   }
 }
 
+function getErrorSerializedType(error: unknown): ErrorSerializedType {
+  if (error instanceof WorkerError) {
+    return ErrorSerializedType.worker
+  }
+  if (error instanceof AbortError) {
+    return ErrorSerializedType.abort
+  }
+  if (error instanceof TimeoutError) {
+    return ErrorSerializedType.timeout
+  }
+  return ErrorSerializedType.generic
+}
+
 function canStructuredClone(value: unknown): boolean {
   try {
     structuredClone(value)
@@ -83,6 +92,9 @@ export function deserializeError(data: ErrorSerialized) {
   switch (data.type) {
     case ErrorSerializedType.abort:
       error = new AbortError(data.props.message, data.props.reason)
+      break
+    case ErrorSerializedType.timeout:
+      error = new TimeoutError(data.props.message)
       break
     case ErrorSerializedType.worker:
       error = new WorkerError(data.props.type, data.props.message)

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { TimeoutError } from 'src/common/async/timeout/TimeoutError'
 import { getDateInet } from './getDateInet'
 
 const DATE_HEADER = 'Wed, 01 Jan 2020 00:00:00 GMT'
@@ -55,7 +56,7 @@ describe('getDateInet', () => {
     )
     await expect(
       getDateInet({ url: 'https://example.test/', timeout: 1 }),
-    ).rejects.toBeDefined()
+    ).rejects.toThrow(TimeoutError)
   })
 
   it('errors', async () => {

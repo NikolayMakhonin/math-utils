@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import { AbortControllerFast } from '@flemist/abort-controller-fast'
+import { TimeoutError } from 'src/common/async/timeout/TimeoutError'
+import { ClockMock } from './clock'
 import { getDateInet } from './getDateInet'
 
 const MODULE_URL = new URL('./getDateInet.ts', import.meta.url).href
@@ -39,5 +42,18 @@ describe('getDateInet', () => {
 
   it('default url in a web worker', async () => {
     test(await getDateInetInWorker())
+  })
+
+  // The fetch of WebKit rejects with an error of its own, whatever the reason of the abort is
+  it('rejects with a TimeoutError after a timeout, and with the reason of an abort', async () => {
+    const clock = new ClockMock()
+    const timedOut = getDateInet({ timeout: 1, clock })
+    clock.time.addValue(1)
+    await expect(timedOut).rejects.toThrow(TimeoutError)
+
+    const abortController = new AbortControllerFast()
+    const aborted = getDateInet({ abortSignal: abortController.signal })
+    abortController.abort('reason')
+    await expect(aborted).rejects.toBe('reason')
   })
 })
