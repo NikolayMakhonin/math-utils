@@ -13,121 +13,71 @@ import type {
   Converter,
 } from './types'
 
-export function toCorrectWithDefault<T>(
-  correct: CorrectWithDefault<T> | undefined | null,
-  correctDefault: CorrectWithDefault<T>,
-): CorrectWithDefault<T> {
-  if (correct == null) {
-    return correctDefault
+/**
+ * Like `convert ?? convertDefault`, but the conversion `convert` gets `convertDefault` as its second argument and can
+ * call it
+ */
+export function toConvertTo<From, To>(
+  convert: ConvertWithDefaultTo<From, To> | undefined | null,
+  convertDefault: ConvertTo<From, To>,
+): ConvertTo<From, To> {
+  if (convert == null) {
+    return convertDefault
   }
-  return (value, _correctDefault) => {
-    return correct(value, o => correctDefault(o, _correctDefault))
+  // One function for all conversions, because creating a new one for each of them takes time.
+  // It ignores further arguments. `convert` can give it to a method such as `map`, which adds an index, and a default
+  // conversion such as parseInt would take this index for its radix
+  function convertDefaultUnary(from: From): To {
+    return convertDefault(from)
   }
+  return from => convert(from, convertDefaultUnary)
 }
 
+/** Like toConvertTo, but for the conversion back */
+export function toConvertFrom<From, To>(
+  convert: ConvertWithDefaultFrom<From, To> | undefined | null,
+  convertDefault: ConvertFrom<From, To>,
+): ConvertFrom<From, To> {
+  return toConvertTo(convert, convertDefault)
+}
+
+/** Like toConvertTo, but for corrections */
 export function toCorrect<T>(
   correct: CorrectWithDefault<T> | undefined | null,
   correctDefault: Correct<T>,
 ): Correct<T> {
-  if (correct == null) {
-    return correctDefault
-  }
-  return value => {
-    return correct(value, o => correctDefault(o))
-  }
+  return toConvertTo(correct, correctDefault)
 }
 
+/**
+ * Like toConvertTo, but `convertDefault` gets a default conversion too, which the result takes as its second argument
+ */
 export function toConvertWithDefaultTo<From, To>(
-  converter: ConvertWithDefaultTo<From, To> | undefined | null,
+  convert: ConvertWithDefaultTo<From, To> | undefined | null,
   convertDefault: ConvertWithDefaultTo<From, To>,
 ): ConvertWithDefaultTo<From, To> {
-  if (converter == null) {
-    return convertDefault
-  }
-  return (from, _convertDefault) => {
-    return converter(from, o => convertDefault(o, _convertDefault))
-  }
+  return convert == null
+    ? convertDefault
+    : (from, convertLast) => convert(from, o => convertDefault(o, convertLast))
 }
 
+/** Like toConvertWithDefaultTo, but for the conversion back */
 export function toConvertWithDefaultFrom<From, To>(
-  converter: ConvertWithDefaultFrom<From, To> | undefined | null,
+  convert: ConvertWithDefaultFrom<From, To> | undefined | null,
   convertDefault: ConvertWithDefaultFrom<From, To>,
 ): ConvertWithDefaultFrom<From, To> {
-  if (converter == null) {
-    return convertDefault
-  }
-  return (to, _convertDefault) => {
-    return converter(to, o => convertDefault(o, _convertDefault))
-  }
+  return toConvertWithDefaultTo(convert, convertDefault)
 }
 
-export function toConverterWithDefaultTo<From, To>(
-  converter: ConverterWithDefaultTo<From, To> | undefined | null,
-  converterDefault: ConverterWithDefaultTo<From, To>,
-): ConverterWithDefaultTo<From, To> {
-  if (converter == null) {
-    return converterDefault
-  }
-  return {
-    to: toConvertWithDefaultTo(
-      (o, d) => converter.to(o, d),
-      (o, d) => converterDefault.to(o, d),
-    ),
-  }
+/** Like toConvertWithDefaultTo, but for corrections */
+export function toCorrectWithDefault<T>(
+  correct: CorrectWithDefault<T> | undefined | null,
+  correctDefault: CorrectWithDefault<T>,
+): CorrectWithDefault<T> {
+  return toConvertWithDefaultTo(correct, correctDefault)
 }
 
-export function toConverterWithDefaultFrom<From, To>(
-  converter: ConverterWithDefaultFrom<From, To> | undefined | null,
-  converterDefault: ConverterWithDefaultFrom<From, To>,
-): ConverterWithDefaultFrom<From, To> {
-  if (converter == null) {
-    return converterDefault
-  }
-  return {
-    from: toConvertWithDefaultFrom(
-      (o, d) => converter.from(o, d),
-      (o, d) => converterDefault.from(o, d),
-    ),
-  }
-}
-
-export function toConverterWithDefault<From, To>(
-  converter: ConverterWithDefault<From, To> | undefined | null,
-  converterDefault: ConverterWithDefault<From, To>,
-): ConverterWithDefault<From, To> {
-  if (converter == null) {
-    return converterDefault
-  }
-  return {
-    to: toConverterWithDefaultTo(converter, converterDefault).to,
-    from: toConverterWithDefaultFrom(converter, converterDefault).from,
-  }
-}
-
-export function toConvertTo<From, To>(
-  converter: ConvertWithDefaultTo<From, To> | undefined | null,
-  convertDefault: ConvertTo<From, To>,
-): ConvertTo<From, To> {
-  if (converter == null) {
-    return convertDefault
-  }
-  return (from: From) => {
-    return converter(from, o => convertDefault(o))
-  }
-}
-
-export function toConvertFrom<From, To>(
-  converter: ConvertWithDefaultFrom<From, To> | undefined | null,
-  convertDefault: ConvertFrom<From, To>,
-): ConvertFrom<From, To> {
-  if (converter == null) {
-    return convertDefault
-  }
-  return (to: To) => {
-    return converter(to, o => convertDefault(o))
-  }
-}
-
+/** Like toConvertTo, but takes and gives objects with the function `to` */
 export function toConverterTo<From, To>(
   converter: ConverterWithDefaultTo<From, To> | undefined | null,
   converterDefault: ConverterTo<From, To>,
@@ -135,14 +85,16 @@ export function toConverterTo<From, To>(
   if (converter == null) {
     return converterDefault
   }
+  // One function for all conversions, because creating a new one for each of them takes time
+  function convertDefault(from: From): To {
+    return converterDefault.to(from)
+  }
   return {
-    to: toConvertTo(
-      (o, d) => converter.to(o, d),
-      o => converterDefault.to(o),
-    ),
+    to: from => converter.to(from, convertDefault),
   }
 }
 
+/** Like toConvertFrom, but takes and gives objects with the function `from` */
 export function toConverterFrom<From, To>(
   converter: ConverterWithDefaultFrom<From, To> | undefined | null,
   converterDefault: ConverterFrom<From, To>,
@@ -150,14 +102,16 @@ export function toConverterFrom<From, To>(
   if (converter == null) {
     return converterDefault
   }
+  // One function for all conversions, because creating a new one for each of them takes time
+  function convertDefault(to: To): From {
+    return converterDefault.from(to)
+  }
   return {
-    from: toConvertFrom(
-      (o, d) => converter.from(o, d),
-      o => converterDefault.from(o),
-    ),
+    from: to => converter.from(to, convertDefault),
   }
 }
 
+/** Like toConvertTo, but takes and gives converters with both functions */
 export function toConverter<From, To>(
   converter: ConverterWithDefault<From, To> | undefined | null,
   converterDefault: Converter<From, To>,
@@ -166,7 +120,49 @@ export function toConverter<From, To>(
     return converterDefault
   }
   return {
-    to: toConverterTo(converter, converterDefault).to,
-    from: toConverterFrom(converter, converterDefault).from,
+    ...toConverterTo(converter, converterDefault),
+    ...toConverterFrom(converter, converterDefault),
+  }
+}
+
+/** Like toConvertWithDefaultTo, but takes and gives objects with the function `to` */
+export function toConverterWithDefaultTo<From, To>(
+  converter: ConverterWithDefaultTo<From, To> | undefined | null,
+  converterDefault: ConverterWithDefaultTo<From, To>,
+): ConverterWithDefaultTo<From, To> {
+  if (converter == null) {
+    return converterDefault
+  }
+  return {
+    to: (from, convertLast) =>
+      converter.to(from, o => converterDefault.to(o, convertLast)),
+  }
+}
+
+/** Like toConvertWithDefaultFrom, but takes and gives objects with the function `from` */
+export function toConverterWithDefaultFrom<From, To>(
+  converter: ConverterWithDefaultFrom<From, To> | undefined | null,
+  converterDefault: ConverterWithDefaultFrom<From, To>,
+): ConverterWithDefaultFrom<From, To> {
+  if (converter == null) {
+    return converterDefault
+  }
+  return {
+    from: (to, convertLast) =>
+      converter.from(to, o => converterDefault.from(o, convertLast)),
+  }
+}
+
+/** Like toConvertWithDefaultTo, but takes and gives converters with both functions */
+export function toConverterWithDefault<From, To>(
+  converter: ConverterWithDefault<From, To> | undefined | null,
+  converterDefault: ConverterWithDefault<From, To>,
+): ConverterWithDefault<From, To> {
+  if (converter == null) {
+    return converterDefault
+  }
+  return {
+    ...toConverterWithDefaultTo(converter, converterDefault),
+    ...toConverterWithDefaultFrom(converter, converterDefault),
   }
 }

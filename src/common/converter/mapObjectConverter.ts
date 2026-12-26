@@ -1,24 +1,30 @@
 import type { Converter } from './types'
 import { setOwnProperty } from 'src/common/object/setOwnProperty'
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- With the type `unknown`, the converter would not fit an option
+   of the type Converter<Map<string, number>, Record<string, number>> */
+
+/** Converts a Map with text keys into an object with the same keys and values, and an object back into a Map */
 export const mapObjectConverter: Converter<
-  Map<string, any>,
-  Record<string, any>
+  ReadonlyMap<string, unknown>,
+  Record<string, any>,
+  Record<string, any>,
+  Map<string, any>
 > = {
-  to: o => {
-    const result: Record<string, any> = {}
-    o.forEach((value, key) => {
-      setOwnProperty(result, key, value)
+  to: map => {
+    const obj: Record<string, unknown> = {}
+    map.forEach((value, key) => {
+      setOwnProperty(obj, key, value)
     })
-    return result
+    return obj
   },
-  from: o => {
-    const result = new Map<string, any>()
-    for (const key in o) {
-      if (Object.prototype.hasOwnProperty.call(o, key)) {
-        result.set(key, o[key])
+  from: obj => {
+    const map = new Map<string, unknown>()
+    for (const key in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, key)) {
+        map.set(key, obj[key])
       }
     }
-    return result
+    return map
   },
 }

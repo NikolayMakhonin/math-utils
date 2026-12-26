@@ -102,7 +102,7 @@ const FILES = [
   'src/node/test/e2e/test/delayOnError.*',
   'src/node/test/refactor/forcePseudoClasses.*',
   'src/common/cache/types.*',
-  'src/common/converter/types.*',
+  'src/common/converter/**',
   'src/node/test/refactor/getObjectsDiff.*',
 ]
 // The tests, and the data and helpers of tests in -test folders

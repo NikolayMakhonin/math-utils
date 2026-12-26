@@ -21,6 +21,12 @@ describe('converterStringToBuffer', () => {
     test('\ufeff\ufeff', [0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf])
   })
 
+  it('a half of a surrogate pair comes back as U+FFFD', () => {
+    const { to, from } = converterStringToBuffer
+    expect(from(to('a\ud800b'))).toBe('a\ufffdb')
+    expect(from(to('\udc00'))).toBe('\ufffd')
+  })
+
   it('invalid UTF-8 throws instead of turning into U+FFFD', () => {
     const { from } = converterStringToBuffer
     expect(() => from(new Uint8Array([0xff]))).toThrow()

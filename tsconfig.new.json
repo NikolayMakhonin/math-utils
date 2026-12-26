@@ -119,7 +119,7 @@
     "./src/node/test/e2e/test/delayOnError.*",
     "./src/node/test/refactor/forcePseudoClasses.*",
     "./src/common/cache/types.*",
-    "./src/common/converter/types.*",
+    "./src/common/converter/**/*",
     "./src/node/test/refactor/getObjectsDiff.*"
   ]
 }
