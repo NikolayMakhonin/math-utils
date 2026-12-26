@@ -99,6 +99,11 @@ const FILES = [
   'src/common/async/object-pool/StackPool.*',
   'src/node/test/refactor/loadJson.*',
   'src/node/test/refactor/saveJson.*',
+  'src/node/test/e2e/test/delayOnError.*',
+  'src/node/test/refactor/forcePseudoClasses.*',
+  'src/common/cache/types.*',
+  'src/common/converter/types.*',
+  'src/node/test/refactor/getObjectsDiff.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

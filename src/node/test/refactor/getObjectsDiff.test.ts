@@ -5,6 +5,11 @@ function diff(valueOld: unknown, valueNew: unknown) {
   return { [DIFF_OLD]: valueOld, [DIFF_NEW]: valueNew }
 }
 
+/** A handleDiff whose results show what it got */
+function wrapDiff(valueOld: unknown, valueNew: unknown, wrapped: unknown) {
+  return { valueOld, valueNew, wrapped }
+}
+
 describe('getObjectsDiff', () => {
   function test(valueOld: unknown, valueNew: unknown, expected: unknown) {
     expect(getObjectsDiff(valueOld, valueNew)).toEqual(expected)
@@ -55,79 +60,60 @@ describe('getObjectsDiff', () => {
   })
 
   it('objects without prototype', () => {
-    const create = (value: number) => ({ __proto__: null, a: value })
+    function create(value: number) {
+      return { __proto__: null, a: value }
+    }
     test(create(1), create(1), null)
     test(create(1), create(2), { a: diff(1, 2) })
     test({ a: 1 }, create(1), null)
   })
 
   it('handleDiff', () => {
-    const result = getObjectsDiff([1, 2], [1], (valueOld, valueNew, diffs) => ({
-      valueOld,
-      valueNew,
-      diffs,
-    }))
-    expect(result).toEqual({
-      valueOld: [1, 2],
-      valueNew: [1],
-      diffs: [
-        {
-          valueOld: 2,
-          valueNew: undefined,
-          diffs: diff(2, undefined),
-        },
-      ],
-    })
+    expect(getObjectsDiff([1, 2], [1], wrapDiff)).toEqual(
+      wrapDiff([1, 2], [1], [wrapDiff(2, undefined, diff(2, undefined))]),
+    )
   })
 
   it('handleDiff of objects', () => {
-    const result = getObjectsDiff(
-      { a: 1, b: 1 },
-      { a: 2, b: 1 },
-      (valueOld, valueNew, diffs) => ({ valueOld, valueNew, diffs }),
+    expect(getObjectsDiff({ a: 1, b: 1 }, { a: 2, b: 1 }, wrapDiff)).toEqual(
+      wrapDiff(
+        { a: 1, b: 1 },
+        { a: 2, b: 1 },
+        { a: wrapDiff(1, 2, diff(1, 2)) },
+      ),
     )
-    expect(result).toEqual({
-      valueOld: { a: 1, b: 1 },
-      valueNew: { a: 2, b: 1 },
-      diffs: {
-        a: { valueOld: 1, valueNew: 2, diffs: diff(1, 2) },
-      },
-    })
   })
 
   it('handleDiff returning null drops the difference', () => {
-    expect(getObjectsDiff({ a: 1 }, { a: 2 }, () => null)).toBe(null)
-    expect(getObjectsDiff([1], [2], () => null)).toBe(null)
-    expect(
-      getObjectsDiff(
-        { a: 1, b: 1 },
-        { a: 2, b: 2 },
-        (valueOld, valueNew, diffs) =>
-          valueOld === 1 && valueNew === 2 ? null : diffs,
-      ),
-    ).toBe(null)
-    expect(
-      getObjectsDiff(
-        { a: 1, b: 3 },
-        { a: 2, b: 4 },
-        (valueOld, valueNew, diffs) => (valueOld === 1 ? null : diffs),
-      ),
-    ).toEqual({ b: diff(3, 4) })
+    function dropOne(valueOld: unknown, _: unknown, handled: unknown) {
+      return valueOld === 1 ? null : handled
+    }
+    expect(getObjectsDiff({ a: 1 }, { a: 2 }, () => null)).toBeNull()
+    expect(getObjectsDiff([1], [2], () => null)).toBeNull()
+    // With no difference left inside, the two objects count as equal
+    expect(getObjectsDiff({ a: 1, b: 1 }, { a: 2, b: 2 }, dropOne)).toBeNull()
+    expect(getObjectsDiff({ a: 1, b: 3 }, { a: 2, b: 4 }, dropOne)).toEqual({
+      b: diff(3, 4),
+    })
   })
 
   it('__proto__ key stays a key in the diff, not the prototype', () => {
-    function testProto(valueOld: string, valueNew: string, expected: unknown) {
-      const result = getObjectsDiff(JSON.parse(valueOld), JSON.parse(valueNew))!
-      expect(Object.getPrototypeOf(result)).toBe(Object.prototype)
-      expect(Object.keys(result)).toEqual(['__proto__'])
-      expect(
-        Object.getOwnPropertyDescriptor(result, '__proto__')?.value,
-      ).toEqual(expected)
+    function testProto(valueOld: string, valueNew: string, expected: string) {
+      const result: unknown = getObjectsDiff(
+        JSON.parse(valueOld),
+        JSON.parse(valueNew),
+      )
+      // The text holds only own keys, so it would be {} if the difference had become the prototype
+      expect(JSON.stringify(result)).toBe(expected)
     }
 
-    testProto('{"__proto__": 1}', '{"__proto__": 2}', diff(1, 2))
-    testProto('{"__proto__": 1}', '{}', diff(1, undefined))
-    testProto('{}', '{"__proto__": 1}', diff(undefined, 1))
+    testProto(
+      '{"__proto__": 1}',
+      '{"__proto__": 2}',
+      '{"__proto__":{"-":1,"+":2}}',
+    )
+    testProto('{"__proto__": 1}', '{}', '{"__proto__":{"-":1}}')
+    testProto('{}', '{"__proto__": 1}', '{"__proto__":{"+":1}}')
   })
 
   it('inherited properties count as absent keys', () => {

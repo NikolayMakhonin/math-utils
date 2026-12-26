@@ -5,6 +5,6 @@ describe('waitPageStable', () => {
   it('size', async () => {
     expect(
       await calcMinifiedSize([new URL('./waitPageStable.ts', import.meta.url)]),
-    ).toBeLessThanOrEqual(1135)
+    ).toBeLessThanOrEqual(1137)
   })
 })

@@ -201,19 +201,13 @@ export function createPagesElementsChangesTest({
               : stateId
 
           let forcePseudoClassesTime: number | null = null
-          if (pseudoState.states.length > 0) {
-            if (!cdp) {
-              cdp = await createCDPSession(page)
-            }
+          // A state without pseudo-classes needs no session, which only Chromium has.
+          // But after a state with them, it has to take them back
+          if (cdp || pseudoState.states.length > 0) {
+            cdp ??= await createCDPSession(page)
             const timeStart = performance.now()
             await forcePseudoClasses(cdp, pseudoState.states)
             forcePseudoClassesTime = performance.now() - timeStart
-          } else if (cdp) {
-            // Forcing an empty list leaves the styles of the pseudo-classes
-            // forced before, as measured in Chromium of Playwright 1.57.
-            // The end of the CDP session clears them.
-            await destroyCDPSession(cdp)
-            cdp = null
           }
 
           if (pseudoState.delay) {
