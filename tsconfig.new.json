@@ -120,6 +120,11 @@
     "./src/node/test/refactor/forcePseudoClasses.*",
     "./src/common/cache/types.*",
     "./src/common/converter/**/*",
-    "./src/node/test/refactor/getObjectsDiff.*"
+    "./src/node/test/refactor/getObjectsDiff.*",
+    "./src/common/cache/MemoryStorage.*",
+    "./src/common/cache/CacheStats.*",
+    "./src/node/test/e2e/test/useBrowser.*",
+    "./src/node/test/e2e/test/useBrowserContext.*",
+    "./src/node/test/e2e/test/context.*"
   ]
 }

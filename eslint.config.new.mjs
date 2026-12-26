@@ -104,6 +104,11 @@ const FILES = [
   'src/common/cache/types.*',
   'src/common/converter/**',
   'src/node/test/refactor/getObjectsDiff.*',
+  'src/common/cache/MemoryStorage.*',
+  'src/common/cache/CacheStats.*',
+  'src/node/test/e2e/test/useBrowser.*',
+  'src/node/test/e2e/test/useBrowserContext.*',
+  'src/node/test/e2e/test/context.*',
 ]
 // The tests, and the data and helpers of tests in -test folders
 const TEST_FILES = [

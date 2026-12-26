@@ -3,8 +3,9 @@ import { contextClose, contextCloseOnError, contextCreate } from './context'
 import type { PromiseLikeOrValue } from 'src/common/types/common'
 
 /**
+ * Like useBrowser, but it creates a context of a browser that runs already, and closes only this context. If func fails
+ * while a delay on error is set, the error of func is thrown at once, and the context closes after the delay
  * @see contextCreate
- * @see contextClose
  * @see contextCloseOnError
  */
 export function useBrowserContext<T = void>({

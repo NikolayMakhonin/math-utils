@@ -4,107 +4,99 @@ import { isPromiseLike } from 'src/common/async/promise/isPromiseLike'
 
 export type CacheStatOptions<Key, Stat extends CacheStat, StatStored> = {
   storage: IStorageDb<Key, StatStored>
+  /** Gives the form in which the storage keeps the stats. Default: the storage keeps them as they are */
   converter?: null | ConverterAsync<Stat, StatStored>
 }
 
+/**
+ * Keeps the stats of a cache in a storage. The first call of a method reads all stats of the storage into memory. If
+ * this read fails, the call fails with the same error, and the next call reads the storage again. After a successful
+ * read, changes that other code makes in the storage have no effect here
+ */
 export class CacheStats<
   Key,
   Stat extends CacheStat,
   StatStored,
 > implements ICacheStats<Key, Stat> {
   readonly #options: CacheStatOptions<Key, Stat, StatStored>
-  #statsMap: Map<Key, Stat> = null!
-  #totalSize: number = null!
-  #initPromise: Promise<void> | null = null
+  #stats: Promise<StatsLoaded<Key, Stat>> | null = null
 
   constructor(options: CacheStatOptions<Key, Stat, StatStored>) {
     this.#options = options
   }
 
-  private async loadStatsMap(
-    addItem: (key: Key, stat: Stat) => void,
-  ): Promise<void> {
-    const entries = await this.#options.storage.getEntries()
-
-    const promises: PromiseLike<void>[] = []
-    entries.forEach((statStored, key) => {
-      const promiseOrValue = this.#options.converter
-        ? this.#options.converter.from(statStored)
-        : (statStored as unknown as Stat)
-      if (isPromiseLike(promiseOrValue)) {
-        promises.push(
-          promiseOrValue.then(stat => {
-            addItem(key, stat)
-          }),
-        )
-      } else {
-        addItem(key, promiseOrValue)
-      }
-    })
-
-    await Promise.all(promises)
+  getTotalSize(): Promise<number> {
+    return this.#load().then(stats => stats.totalSize)
   }
 
-  private init(): Promise<void> {
-    if (this.#initPromise == null) {
-      // A failed load is forgotten, so that the next call loads the stats again.
-      // Without that, one failure of the storage, also a temporary one,
-      // would fail every later call
-      this.#initPromise = this._init().catch(error => {
-        this.#initPromise = null
-        throw error
-      })
-    }
-    return this.#initPromise
-  }
-
-  private async _init(): Promise<void> {
-    const statsMap = new Map<Key, Stat>()
-    let totalSize = 0
-
-    await this.loadStatsMap((key, stat) => {
-      statsMap.set(key, stat)
-      totalSize += stat.size
-    })
-
-    this.#statsMap = statsMap
-    this.#totalSize = totalSize
-  }
-
-  async getTotalSize(): Promise<number> {
-    await this.init()
-    return this.#totalSize
-  }
-
-  async get(key: Key): Promise<Stat | null> {
-    await this.init()
-    return this.#statsMap.get(key) ?? null
+  get(key: Key): Promise<Stat | null> {
+    return this.#load().then(stats => stats.entries.get(key) ?? null)
   }
 
   async set(key: Key, statNew: Stat | null | undefined): Promise<void> {
-    await this.init()
-    if (statNew != null) {
-      const storedStat = this.#options.converter
-        ? await this.#options.converter.to(statNew)
-        : (statNew as unknown as StatStored)
-      await this.#options.storage.set(key, storedStat)
-
-      const statOld = this.#statsMap.get(key)
-      this.#statsMap.set(key, statNew)
-      this.#totalSize += statNew.size - (statOld?.size ?? 0)
+    const { storage, converter } = this.#options
+    const stats = await this.#load()
+    // The old size is read after the storage has the change, because another call can replace the stat in the meantime
+    if (statNew == null) {
+      await storage.delete(key)
+      stats.totalSize -= stats.entries.get(key)?.size ?? 0
+      stats.entries.delete(key)
     } else {
-      await this.#options.storage.delete(key)
-
-      const statOld = this.#statsMap.get(key)
-      if (statOld != null) {
-        this.#statsMap.delete(key)
-        this.#totalSize -= statOld.size
-      }
+      const statStored = converter
+        ? await converter.to(statNew)
+        : (statNew as unknown as StatStored)
+      await storage.set(key, statStored)
+      stats.totalSize += statNew.size - (stats.entries.get(key)?.size ?? 0)
+      stats.entries.set(key, statNew)
     }
   }
 
-  async getEntries(): Promise<ReadonlyMap<Key, Stat>> {
-    await this.init()
-    return this.#statsMap
+  getEntries(): Promise<ReadonlyMap<Key, Stat>> {
+    return this.#load().then(stats => stats.entries)
   }
+
+  #load(): Promise<StatsLoaded<Key, Stat>> {
+    this.#stats ??= loadStats(this.#options).catch((error: unknown) => {
+      // The error can be a temporary one, so the next call loads the stats again
+      this.#stats = null
+      throw error
+    })
+    return this.#stats
+  }
+}
+
+type StatsLoaded<Key, Stat> = {
+  readonly entries: Map<Key, Stat>
+  totalSize: number
+}
+
+async function loadStats<Key, Stat extends CacheStat, StatStored>({
+  storage,
+  converter,
+}: CacheStatOptions<Key, Stat, StatStored>): Promise<StatsLoaded<Key, Stat>> {
+  const stats: StatsLoaded<Key, Stat> = { entries: new Map(), totalSize: 0 }
+  function addStat(key: Key, stat: Stat): void {
+    stats.entries.set(key, stat)
+    stats.totalSize += stat.size
+  }
+
+  const promises: Promise<void>[] = []
+  const entriesStored = await storage.getEntries()
+  entriesStored.forEach((statStored, key) => {
+    const stat = converter
+      ? converter.from(statStored)
+      : (statStored as unknown as Stat)
+    if (isPromiseLike(stat)) {
+      promises.push(
+        stat.then(o => {
+          addStat(key, o)
+        }),
+      )
+    } else {
+      // With a promise for these stats too, the load took 2.6 to 3.6 times as long in Node.js 22
+      addStat(key, stat)
+    }
+  })
+  await Promise.all(promises)
+  return stats
 }

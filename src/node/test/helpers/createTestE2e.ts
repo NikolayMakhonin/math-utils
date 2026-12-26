@@ -95,9 +95,12 @@ export function createTestE2e<Args extends Obj>(
             abortSignal!.throwIfAborted()
 
             const page = await context.newPage()
-            await setPlaywrightPriorityLow()
-
             const browserName = browser.browserType().name()
+            // Firefox gives the process of a new page the normal priority, while Chromium and WebKit give it their own
+            // low one. The call takes about half a second in Windows, so the tests in these two go without it
+            if (browserName === 'firefox') {
+              await setPlaywrightPriorityLow()
+            }
 
             // The closes that an abort starts to stop the test.
             // The end of the test awaits them,
