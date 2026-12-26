@@ -19,7 +19,9 @@ type PageName = keyof typeof PAGES
 // Playwright answers every request to this origin, so the tests need no server
 const ORIGIN = 'https://example.test'
 const PAGES = {
+  // Without the empty icon, Firefox loads favicon.ico at any later time, and counts it as a resource of the page
   text:
+    '<link rel="icon" href="data:,">' +
     '<div id="parent"><p id="child">text</p></div>' +
     '<iframe srcdoc="text"></iframe>',
   empty: '',
@@ -277,16 +279,30 @@ describe('waitPageStable', () => {
       throw error
     })
     await page.evaluate(`setInterval(${change.toString()}, 50)`)
-    const names = Object.keys(OPTIONS)
-    const isStable = await Promise.all(
-      names.map(name => isPageStable(page, OPTIONS[name])),
-    )
-    expect(names.filter((_, i) => !isStable[i])).toEqual(expected)
+    const timeout = 30 * 1000
+    const counting = new Set(Object.keys(OPTIONS))
+    const errors: unknown[] = []
+    counting.forEach(name => {
+      waitPageStable(page, {
+        stableTime: 1000,
+        timeout,
+        ...OPTIONS[name],
+      }).then(
+        () => counting.delete(name),
+        (error: unknown) => errors.push(error),
+      )
+    })
+    // This wait counts no change and begins last. The timers of a page end in the order of their time, so every other
+    // wait that counts no change ends before it, however slow the page is
+    await waitPageStable(page, { stableTime: 1500, timeout })
+    // The waits that count the change still go on. They fail later, when the end of the test closes the page
+    expect(errors).toEqual([])
+    expect([...counting]).toEqual(expected)
   }
 
   /**
    * Runs startChange in the page, which stores the time of the last change of the page, such as its load, in
-   * data-time-last-change of the body. Checks that a wait with options ends at least 1000 ms after this change, and
+   * data-time-last-change of the body. Checks that a wait with options ends at least 2000 ms after this change, and
    * that a wait whose options count nothing ends earlier
    */
   async function testLastChange(
@@ -304,15 +320,15 @@ describe('waitPageStable', () => {
     const timeLastChange = await page.evaluate(() =>
       Number(document.body.dataset.timeLastChange),
     )
-    expect(timeStable).toBeGreaterThanOrEqual(timeLastChange + 1000)
-    expect(timeStableEmpty).toBeLessThan(timeLastChange + 1000)
+    expect(timeStable).toBeGreaterThanOrEqual(timeLastChange + 2000)
+    expect(timeStableEmpty).toBeLessThan(timeLastChange + 2000)
   }
 
   function appendTextLater() {
     setTimeout(() => {
       document.body.append('x')
       document.body.dataset.timeLastChange = String(performance.now())
-    }, 500)
+    }, 1000)
   }
 })
 
@@ -331,7 +347,7 @@ async function usePageContext(
         )
       }
       await context.route(`${ORIGIN}/image.png`, async route => {
-        await delay(500)
+        await delay(1000)
         await route.fulfill()
       })
       await func(context)
@@ -346,10 +362,10 @@ async function openPage(context: BrowserContext, name: PageName) {
   return page
 }
 
-/** Gives the time of the page after a wait with stableTime 1000 */
+/** Gives the time of the page after a wait with stableTime 2000 */
 async function getTimeStable(page: Page, options: ObserveOptions) {
   await waitPageStable(page, {
-    stableTime: 1000,
+    stableTime: 2000,
     timeout: 10 * 1000,
     ...options,
   })

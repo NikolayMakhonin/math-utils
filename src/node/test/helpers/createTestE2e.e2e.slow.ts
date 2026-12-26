@@ -101,7 +101,5 @@ function getTestArgs(browser: Browser) {
     name: 'test',
     url: 'about:blank',
     pool: new Pool(1),
-    // Empty url filters leave out every resource of the check of http errors
-    filters: { http: { urlFilters: [] } },
   }
 }

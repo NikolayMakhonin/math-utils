@@ -1,3 +1,3 @@
 export * from './types'
-export * from './checkPageHttpErrors'
+export * from './subscribeHttpErrors'
 export * from './subscribeJsErrors'

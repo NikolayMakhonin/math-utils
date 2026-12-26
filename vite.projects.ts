@@ -163,6 +163,10 @@ export default defineConfig(env => {
               },
               include: ['**/*.e2e.{slow,long,manual}.{js,ts}'],
               exclude: ['src/browser/**'],
+              // Each file starts browsers of its own, and too many of them delay each other, which can fail a test that
+              // compares times. While another test run loaded the computer, all 12 files at once took 109 s, and 4 files
+              // at a time took as long, but their tests took 374 s in sum in place of 645 s
+              maxWorkers: 4,
             },
           },
           {

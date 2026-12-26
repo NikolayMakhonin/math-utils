@@ -372,3 +372,39 @@ const text = formatAny(error, {
 ### `createPagesElementsChangesTest`
 
 In Firefox and WebKit, version 5 saved wrong styles of `::before` and `::after`. So if version 5 has written your `expectedResultFile`, the test can now report changes on a page that has not changed. Delete this file and run the test once, and it writes a new one.
+
+### `createTestE2e`, `createTestE2eVariants`, `testPage`, `initPage`
+
+A test now fails if a request of its page fails, that is, if the server answers with a status of 400 or above, such as 404, or if no answer comes. A request that the page itself cancels does not count. Version 5 did the same, but it missed many failed requests, so a test that passed with version 5 can fail now. For example, version 5 missed:
+
+- a request to a server that is down
+- a request that your test blocks with `route.abort()`
+- a request of a frame
+- a request of a page that the test has already left
+- in WebKit, every failed request
+
+The error of the test lists the failed requests. If one of them is no problem for your test, pass an `errorFilter` that returns `false` for it:
+
+```ts
+filters: {
+  http: {
+    errorFilter: ({ url }) => url.hostname !== 'analytics.example.com',
+  },
+}
+```
+
+If your `errorFilter` already looks at `error`, check it. When the request of the page itself fails, `error` is now only the status, such as `404`. In version 5 it was `404 Not Found`.
+
+### `createTestE2e`, `createTestE2eVariants`, `testPage`, `initPage`, `subscribeJsErrors`
+
+`filters.js.filter`, which is the option `filter` in `subscribeJsErrors`, gets another text for three kinds of errors. If your filter looks for one of the old texts, change it:
+
+- An element cannot load its file, for example an image. The text is now `element error: <img src="/logo.png">`. In version 5 it was `window error: {"isTrusted":true}`.
+- Nothing catches an error of a script. The text now starts with the name and the message of the error, for example `window error: TypeError: message`, and then comes the place in the code. In version 5 the place was missing, and in Chromium the text was `window error: Uncaught TypeError: message`.
+- The page calls `console.error` or `console.warn`. The text now holds the arguments as Node.js prints them, for example `console.error: text { a: 1 }`. In version 5 there was an empty line between two arguments, and an object was written as JSON.
+
+### `subscribeJsErrors`
+
+`subscribeJsErrors` no longer writes the errors of the page to the console. If you need them there, write them in your `onError`.
+
+If your `filter` or `onError` throws an error, this error is now an uncaught exception, which ends a Node.js process by default. In version 5, `onError` got the error of `filter`, and the error of `onError` was only written to the console. If one of your functions can throw, catch its error inside of it.
