@@ -2,6 +2,7 @@ import { type IAbortSignalFast } from '@flemist/abort-controller-fast'
 import type { PromiseOrValue } from 'src/common/types/common'
 import { type IPool } from './Pool'
 
+/** Does what the given pool does. A class that extends it can change single members and keep the others */
 export class PoolWrapper implements IPool {
   protected readonly _pool: IPool
 

@@ -7,8 +7,8 @@ import type { PoolRunArgs } from './poolRunBase'
 import { poolRunBase } from './poolRunBase'
 
 /**
- * Like poolRunWait, but throws PoolHoldError at once when pool cannot hold count,
- * instead of waiting
+ * Like poolRunWait, but it never waits for the pool. If the pool cannot hold count slots now, it throws PoolHoldError.
+ * If func returns no promise, the result comes without a promise too
  */
 export function poolRunThrow<Result>(
   args: PoolRunArgs<PromiseLike<Result>>,
@@ -16,22 +16,14 @@ export function poolRunThrow<Result>(
 export function poolRunThrow<Result>(
   args: PoolRunArgs<PromiseLikeOrValue<Result>>,
 ): PromiseOrValue<Result>
-export function poolRunThrow<Result>(args: PoolRunArgs<Result>): Result
 export function poolRunThrow<Result>({
   pool,
   count,
   func,
   abortSignal,
 }: PoolRunArgs<PromiseLikeOrValue<Result>>): PromiseOrValue<Result> {
-  return poolRunBase({
-    pool,
-    func,
-    abortSignal,
-    init: () => {
-      if (!pool!.hold(count)) {
-        throw new PoolHoldError(count)
-      }
-      return count
-    },
-  })
+  if (pool != null && !pool.hold(count)) {
+    throw new PoolHoldError(count)
+  }
+  return poolRunBase({ pool, func, abortSignal, init: () => count })
 }
