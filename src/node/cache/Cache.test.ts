@@ -1086,19 +1086,22 @@ describe('Cache', () => {
       })
       const cache = new Cache(options)
 
-      const error = new Error('fs-cached-error')
+      const error: any = new Error('fs-cached-error')
+      error.code = 5
       await expect(
         cache.getOrCreate('error-input', () => {
           throw error
         }),
-      ).rejects.toThrow()
+      ).rejects.toBe(error)
 
-      // Second call returns cached error (converterErrorToBuffer serializes then deserializes)
-      await expect(
-        cache.getOrCreate('error-input', () => {
-          return 'should not be called'
-        }),
-      ).rejects.toBeDefined()
+      // The second call throws the error that the file holds
+      const errorStored = await cache
+        .getOrCreate('error-input', () => 'should not be called')
+        .catch(o => o)
+      expect(errorStored).toBeInstanceOf(Error)
+      expect(errorStored).not.toBe(error)
+      expect(errorStored.message).toBe('fs-cached-error')
+      expect(errorStored.code).toBe(5)
     })
 
     it('does not cache errors when cacheErrors is not set', async () => {
@@ -1417,7 +1420,7 @@ describe('Cache', () => {
 
       await expect(
         cache.getOrCreate('gzip-err-key', () => 'should-not-be-called'),
-      ).rejects.toThrow('gzip-cached-error')
+      ).rejects.toHaveProperty('message', 'gzip-cached-error')
     })
 
     it('compressOptions reduces on-disk size for compressible data', async () => {

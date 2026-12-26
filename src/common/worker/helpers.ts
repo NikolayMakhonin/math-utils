@@ -22,7 +22,16 @@ export function isWebWorker(): boolean {
 // Errors are serializable out of the box in both Node and browsers,
 // but not derived classes and custom properties, so we serialize them manually,
 // and in deserialization we restore them.
+// The data must also work after JSON, because converterErrorToBuffer keeps errors in this form
 export function serializeError(error: any): ErrorSerialized {
+  return serializeErrorWithParents(error, [])
+}
+
+/** @param parents The errors that hold this one as their cause or in their errors, directly or through other errors */
+function serializeErrorWithParents(
+  error: any,
+  parents: readonly unknown[],
+): ErrorSerialized {
   const type = getErrorSerializedType(error)
 
   if (!(error instanceof Error)) {
@@ -36,27 +45,39 @@ export function serializeError(error: any): ErrorSerialized {
   }
 
   const props: Record<string, unknown> = {}
-  for (const key in error) {
-    if (Object.prototype.hasOwnProperty.call(error, key)) {
-      const value = error[key]
-      // A property that a structured clone cannot take, such as a function,
-      // stays behind. With it, postMessage would throw,
-      // and the error would not reach the other side
-      if (canStructuredClone(value)) {
-        setOwnProperty(props, key, value)
-      }
+  for (const [key, value] of Object.entries(error)) {
+    // A property that a structured clone cannot take, such as a function,
+    // stays behind. With it, postMessage would throw,
+    // and the error would not reach the other side
+    if (key !== 'cause' && canStructuredClone(value)) {
+      setOwnProperty(props, key, value)
     }
   }
   props.name = error.name
   props.message = error.message
   props.stack = error.stack
 
+  // The cause and the errors of an AggregateError take the same form as the error, because a structured clone
+  // drops their own properties, such as the code, and JSON also drops their messages.
+  // An error inside that is one of the parents is left out, because it would have no end
+  const parentsInside = [...parents, error]
+  const { cause } = error
   return {
     type,
     // A structured clone also takes the cause of an error, which can hold a function.
     // Without the error, deserializeError builds an error from props
     error: canStructuredClone(error) ? error : null,
     props,
+    cause:
+      cause == null || parentsInside.includes(cause)
+        ? undefined
+        : serializeErrorWithParents(cause, parentsInside),
+    errors:
+      error instanceof AggregateError
+        ? error.errors
+            .filter(o => !parentsInside.includes(o))
+            .map(o => serializeErrorWithParents(o, parentsInside))
+        : undefined,
   }
 }
 
@@ -69,6 +90,9 @@ function getErrorSerializedType(error: unknown): ErrorSerializedType {
   }
   if (error instanceof TimeoutError) {
     return ErrorSerializedType.timeout
+  }
+  if (error instanceof AggregateError) {
+    return ErrorSerializedType.aggregate
   }
   return ErrorSerializedType.generic
 }
@@ -99,6 +123,12 @@ export function deserializeError(data: ErrorSerialized) {
     case ErrorSerializedType.worker:
       error = new WorkerError(data.props.type, data.props.message)
       break
+    case ErrorSerializedType.aggregate:
+      error = new AggregateError(
+        data.errors!.map(o => deserializeError(o)),
+        data.props.message,
+      )
+      break
     default:
       // A structured clone keeps an error exclusively when it is a real error object.
       // An error that Node.js passes from a worker thread is an object with the prototype
@@ -116,6 +146,9 @@ export function deserializeError(data: ErrorSerialized) {
         // ignore read-only properties
       }
     }
+  }
+  if (data.cause != null) {
+    error.cause = deserializeError(data.cause)
   }
 
   return error

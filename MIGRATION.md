@@ -352,6 +352,23 @@ These functions convert the lines of a file such as `.gitignore`. In `loadGlobs`
 
 They throw for a key whose file would lie outside of `dir`, for example if `converterSubPath` gives the path `../file` for the key. Version 5 read, wrote, and deleted such files. If you need them, choose a `dir` that contains all files.
 
+### `createFileCacheOptions`, `converterErrorToBuffer`, `createConverterErrorToGzip`
+
+If you pass `cacheErrors: true` to `createFileCacheOptions`, the cache keeps the error that your function throws, and later calls of `getOrCreate` with the same input throw it too. These later calls now throw an `Error` with the same `name`, `message`, `stack`, `cause`, and other properties. In version 5 they threw a text, which began with the name and the message. If your code handles this text, for example by `typeof error === 'string'`, let it read `error.message` and the other properties instead. Do not check the class of the error there, for example by `instanceof HttpError`. Only an `AbortError`, a `TimeoutError`, a `WorkerError`, and an `AggregateError` keep their class. Any other error, also a `TypeError`, is a plain `Error` in the later calls. Check `error.name` or another property.
+
+If a property of the error holds a bigint, or an object that refers to itself, the cache does not keep the error. It writes a warning, and the next call calls your function again. Version 5 kept such errors too. If your function must not be called again, remove such a property before you throw the error.
+
+If you use one of the two converters without a cache, the bytes that its function `to` gives now hold JSON, and its function `from` gives the error. In version 5, the bytes held the text described above, and `from` gave this text. If you need the text, create it with `formatAny`:
+
+```ts
+const text = formatAny(error, {
+  pretty: true,
+  maxDepth: 10,
+  maxItems: 50,
+  maxStringLength: 1000,
+})
+```
+
 ### `createPagesElementsChangesTest`
 
 In Firefox and WebKit, version 5 saved wrong styles of `::before` and `::after`. So if version 5 has written your `expectedResultFile`, the test can now report changes on a page that has not changed. Delete this file and run the test once, and it writes a new one.

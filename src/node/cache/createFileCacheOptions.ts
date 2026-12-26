@@ -24,6 +24,13 @@ export function createFileCacheOptions<Input, Value>(options: {
   totalSize?: null | NumberRange
   converterInput?: null | ConvertToAsync<Input, string>
   converterValue?: null | ConverterAsync<Value, Uint8Array>
+  /**
+   * If true, the cache also keeps an error that the function throws, and later calls with the same input throw it.
+   * This error has the same name, message, stack, cause, and other own enumerable properties. An AbortError,
+   * a TimeoutError, a WorkerError, and an AggregateError with its errors keep their class, and any other error is
+   * a plain Error. So check its name and not its class.
+   * Default: false
+   */
   cacheErrors?: null | boolean
   isExpired?: null | ((stat: CacheStat) => boolean)
   compressOptions?: null | CompressGzipOptions

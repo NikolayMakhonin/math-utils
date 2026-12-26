@@ -106,6 +106,7 @@ export const ErrorSerializedType = {
   abort: 'abort',
   timeout: 'timeout',
   worker: 'worker',
+  aggregate: 'aggregate',
   generic: 'generic',
 } as const
 
@@ -113,6 +114,10 @@ export type ErrorSerialized = {
   type: ErrorSerializedType
   error: any
   props: any
+  /** The cause of the error, in the same form as the error */
+  cause?: null | ErrorSerialized
+  /** The errors of an AggregateError, in the same form as the error */
+  errors?: null | ErrorSerialized[]
 }
 
 // endregion
