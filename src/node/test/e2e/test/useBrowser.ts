@@ -18,7 +18,17 @@ export function useBrowser<T = void>({
   return async function _useBrowser(
     func: (browser: Browser) => PromiseLikeOrValue<T>,
   ): Promise<T> {
-    const browser = await browserType.launch(options ?? undefined)
+    const browser = await browserType.launch({
+      ...options,
+      env: {
+        // In Windows, Firefox starts in its safe mode if the Shift key is pressed at that moment, for example because
+        // someone types while the tests run. In macOS, the Option key does the same. Firefox then shows a question and
+        // waits for the answer, which a headless browser never gets. Its pages work, but the close of every context
+        // fails. With this variable, Firefox ignores the key. Other browsers do not read the variable
+        MOZ_DISABLE_SAFE_MODE_KEY: '1',
+        ...(options?.env ?? process.env),
+      },
+    })
     try {
       return await func(browser)
     } catch (error) {

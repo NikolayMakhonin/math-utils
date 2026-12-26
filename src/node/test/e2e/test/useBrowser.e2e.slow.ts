@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type Browser, chromium } from 'playwright'
+import { type Browser, chromium, type LaunchOptions } from 'playwright'
 import { useBrowser } from './useBrowser'
 
-describe('useBrowser', { timeout: 30 * 1000 }, () => {
+describe('useBrowser', () => {
   const error = new Error('func')
 
   it('base', async () => {
@@ -28,6 +28,52 @@ describe('useBrowser', { timeout: 30 * 1000 }, () => {
       }),
     ).rejects.toBe(error)
     expect(browser.isConnected()).toBe(false)
+  })
+
+  describe('tells Firefox to ignore a Shift key that is pressed at its start', () => {
+    async function test(
+      getEnv: () => LaunchOptions['env'],
+      expected: Record<string, string>,
+    ) {
+      vi.stubEnv('TEST_USE_BROWSER', 'process')
+      const launch = vi.spyOn(chromium, 'launch')
+      try {
+        await useBrowser({
+          browserType: chromium,
+          options: { env: getEnv() },
+        })(() => {})
+        const env = launch.mock.calls[0]?.[0]?.env
+        // A comparison of the whole env would print the variables of the computer when it fails
+        expect({
+          TEST_USE_BROWSER: env?.TEST_USE_BROWSER,
+          MOZ_DISABLE_SAFE_MODE_KEY: env?.MOZ_DISABLE_SAFE_MODE_KEY,
+        }).toEqual(expected)
+      } finally {
+        launch.mockRestore()
+        vi.unstubAllEnvs()
+      }
+    }
+
+    it('with the variables of the process', async () => {
+      await test(() => undefined, {
+        TEST_USE_BROWSER: 'process',
+        MOZ_DISABLE_SAFE_MODE_KEY: '1',
+      })
+    })
+
+    it('with other variables in the options', async () => {
+      await test(() => ({ ...process.env, TEST_USE_BROWSER: 'options' }), {
+        TEST_USE_BROWSER: 'options',
+        MOZ_DISABLE_SAFE_MODE_KEY: '1',
+      })
+    })
+
+    it('unless the options set the same variable', async () => {
+      await test(() => ({ ...process.env, MOZ_DISABLE_SAFE_MODE_KEY: '' }), {
+        TEST_USE_BROWSER: 'process',
+        MOZ_DISABLE_SAFE_MODE_KEY: '',
+      })
+    })
   })
 
   describe('waits for the delay on error before it closes the browser', () => {

@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 import { useBrowser } from './useBrowser'
 import { useBrowserContext } from './useBrowserContext'
 
-describe('useBrowserContext', { timeout: 30 * 1000 }, () => {
+describe('useBrowserContext', () => {
   const error = new Error('func')
   const errorClose = new Error('close')
 

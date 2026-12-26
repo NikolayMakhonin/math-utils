@@ -12,8 +12,7 @@ export async function contextCreate(
 ) {
   const context = await browser.newContext(options ?? undefined)
   // Keep this await, although it takes about half a second in Windows. With it, the first page of a new Chromium or
-  // WebKit already loads at the low priority. A new Firefox needs the time to start. Without it, the close of the context
-  // after a very short test threw an error of Firefox itself in 1 of 25 runs with Playwright 1.57
+  // WebKit already loads at the low priority
   await setPlaywrightPriorityLow()
   return context
 }

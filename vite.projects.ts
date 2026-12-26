@@ -163,6 +163,9 @@ export default defineConfig(env => {
               },
               include: ['**/*.e2e.{slow,long,manual}.{js,ts}'],
               exclude: ['src/browser/**'],
+              // The browsers of these tests run at the low priority, so other work on the computer can slow them down many
+              // times. Besides, Chromium sometimes does not end when it closes, and Playwright kills it only after 30 s
+              testTimeout: 2 * 60 * 1000,
               // Each file starts browsers of its own, and too many of them delay each other, which can fail a test that
               // compares times. While another test run loaded the computer, all 12 files at once took 109 s, and 4 files
               // at a time took as long, but their tests took 374 s in sum in place of 645 s
@@ -221,7 +224,17 @@ const BROWSER_PAGES = {
 function createBrowserOptionsHeadless(port: number): BrowserConfigOptions {
   return {
     enabled: true,
-    provider: playwright(),
+    provider: playwright({
+      launchOptions: {
+        env: {
+          ...process.env,
+          // In Windows, Firefox starts in its safe mode if the Shift key is pressed at that moment, for example because
+          // someone types meanwhile. The tests then pass, but their run never ends. With this variable, Firefox ignores
+          // the key. Other browsers do not read the variable
+          MOZ_DISABLE_SAFE_MODE_KEY: '1',
+        },
+      },
+    }),
     headless: true,
     ui: false,
     screenshotDirectory: './tmp/test/screenshots',
